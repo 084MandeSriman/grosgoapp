@@ -13,7 +13,7 @@ const reset = process.argv.includes("--reset");
 if (reset && !process.argv.includes("--yes")) { console.error("Refusing to reset without --yes"); process.exit(1); }
 
 const TABLES = ["order_items", "orders", "cart_items", "addresses", "user_preferences", "newsletter_subscribers",
-  "combo_items", "combos", "deals", "reviews", "products", "categories", "users"];
+  "combo_items", "combos", "deals", "reviews", "products", "categories", "users", "uploaded_images"];
 
 let conn;
 try {
@@ -26,6 +26,7 @@ try {
     console.log("✔ old tables dropped");
   }
   await conn.query(fs.readFileSync(path.join(dir, "schema.sql"), "utf8"));
+  await conn.query(fs.readFileSync(path.join(dir, "uploaded_images.sql"), "utf8"));
   console.log("✔ schema.sql applied");
   await conn.query(fs.readFileSync(path.join(dir, "seed.sql"), "utf8"));
   console.log("✔ seed.sql applied");

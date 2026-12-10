@@ -7,6 +7,7 @@ import rateLimit from "express-rate-limit";
 import multer from "multer";
 import { config, ROOT } from "./config.js";
 import { pool } from "./db.js";
+import { serveUpload } from "./middleware/upload.js";
 import authRoutes from "./routes/auth.js";
 import accountRoutes from "./routes/account.js";
 import catalogRoutes from "./routes/catalog.js";
@@ -26,6 +27,7 @@ app.use(cors({
 app.use(express.json({ limit: "200kb" }));
 
 /* uploaded product / category images */
+app.get("/uploads/:filename", serveUpload);
 app.use("/uploads", express.static(config.uploadDir, {
   maxAge: "30d", immutable: true, index: false,
   setHeaders: (res) => res.setHeader("X-Content-Type-Options", "nosniff"),

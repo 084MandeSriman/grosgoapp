@@ -1,27 +1,32 @@
-import fs from "fs";
-import path from "path";
 import crypto from "crypto";
 import multer from "multer";
-import { config } from "../config.js";
+import { pool, queryOne } from "../db.js";
 import { HttpError } from "../utils/http.js";
 
-fs.mkdirSync(config.uploadDir, { recursive: true });
-
 const TYPES = { "image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp", "image/gif": ".gif" };
+export const MAX_IMAGE_SIZE = 5 * 1024 * 1024;
+export const UPLOAD_FILENAME = /^\d+-[a-f0-9]{12}\.(jpg|png|webp|gif)$/;
+export const IMAGE_CONTENT_TYPES = Object.fromEntries(Object.entries(TYPES).map(([type, extension]) => [extension, type]));
 
 export const imageUpload = multer({
-  storage: multer.diskStorage({
-    destination: (_req, _file, cb) => cb(null, config.uploadDir),
-    filename: (_req, file, cb) => cb(null, `${Date.now()}-${crypto.randomBytes(6).toString("hex")}${TYPES[file.mimetype]}`),
-  }),
-  limits: { fileSize: 5 * 1024 * 1024, files: 1 },
+  storage: multer.memoryStorage(),
+  limits: { fileSize: MAX_IMAGE_SIZE, files: 1 },
   fileFilter: (_req, file, cb) =>
     TYPES[file.mimetype] ? cb(null, true) : cb(new HttpError(400, "Please upload a JPG, PNG, WEBP or GIF image.")),
 }).single("image");
 
-/* delete a previously uploaded file (only ever touches files inside the upload folder) */
-export function removeUpload(url) {
-  if (!url || !String(url).startsWith("/uploads/")) return;
-  const file = path.join(config.uploadDir, path.basename(url));
-  fs.promises.unlink(file).catch(() => {});
+export async function saveUpload(file) {
+  const filename = `${Date.now()}-${crypto.randomBytes(6).toString("hex")}${TYPES[file.mimetype]}`;
+  await pool.execute("INSERT INTO uploaded_images (filename, content_type, image_bytes) VALUES (?, ?, ?)",
+    [filename, file.mimetype, file.buffer]);
+  return `/uploads/${filename}`;
+}
+
+export async function serveUpload(req, res, next) {
+  const { filename } = req.params;
+  if (!UPLOAD_FILENAME.test(filename)) return next();
+  const image = await queryOne("SELECT content_type, image_bytes FROM uploaded_images WHERE filename = ?", [filename]);
+  if (!image) return next(); // Existing local files are available while the migration is rolled out.
+  res.set("Cache-Control", "public, max-age=2592000, immutable");
+  res.type(image.content_type).send(image.image_bytes);
 }

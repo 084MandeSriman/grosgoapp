@@ -83,7 +83,8 @@ cd ../backend
 npm start
 ```
 When `frontend/dist` exists the backend serves the website too, so one Node server hosts everything (Render, Railway, a VPS…).
-- **Uploaded images are saved on the server's disk** (`backend/uploads`). On hosts with an ephemeral disk (Render free tier, Heroku…) they are wiped on redeploy — attach a persistent disk/volume and set `UPLOAD_DIR` to it, or move uploads to S3/Cloudinary.
+- **Product and category uploads are stored in MySQL.** Each laptop running the backend against the same database serves the same images at `/uploads/…`. A clone pointed at a separate database has its own catalog and images. Collaborators can also point the frontend at one shared API with `VITE_API_URL` and the API's allowed client origins configured.
+- **Upgrading from local uploads:** On the laptop or server that holds the original photos, run `npm run uploads:migrate` from `backend` before starting the updated API. This creates the image table and copies catalog photos from `backend/uploads` (or the configured `UPLOAD_DIR`), keeping the current image URLs. It is safe to rerun. Keep database credentials and uploads out of Git.
 - If the API is on a different domain than the website, build the frontend with `VITE_API_URL=https://api.example.com/api` (see `frontend/.env.example`) and set `CLIENT_URL` on the API to the website's origin.
 - Use HTTPS, keep `JWT_SECRET` private, and never commit `.env`.
 

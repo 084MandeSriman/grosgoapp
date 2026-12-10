@@ -2,7 +2,7 @@
 import { Router } from "express";
 import { pool, query, queryOne } from "../db.js";
 import { requireAdmin } from "../middleware/auth.js";
-import { imageUpload, removeUpload } from "../middleware/upload.js";
+import { imageUpload, saveUpload } from "../middleware/upload.js";
 import { bad, notFound, str, int, clamp, money, slugify, isHexColor, parseJson, HttpError } from "../utils/http.js";
 import { categoryOut, productOut, orderOut, ORDER_STATUSES } from "../utils/serialize.js";
 import { PRODUCT_SELECT } from "./catalog.js";
@@ -19,12 +19,10 @@ const page = (req, def = 15) => {
 const like = (s) => `%${String(s).replace(/[%_\\]/g, "\\$&")}%`;
 
 /* ---------------- image upload ---------------- */
-r.post("/upload", (req, res, next) => {
-  imageUpload(req, res, (err) => {
-    if (err) return next(err);
-    if (!req.file) return next(bad("Choose an image to upload."));
-    res.status(201).json({ url: `/uploads/${req.file.filename}`, size: req.file.size });
-  });
+r.post("/upload", imageUpload, async (req, res) => {
+  if (!req.file) throw bad("Choose an image to upload.");
+  const url = await saveUpload(req.file);
+  res.status(201).json({ url, size: req.file.size });
 });
 
 /* ---------------- dashboard ---------------- */
@@ -124,7 +122,6 @@ r.put("/categories/:id", async (req, res) => {
     await query(`UPDATE categories SET name=?,title=?,sub=?,icon=?,image=?,foods=?,blurb=?,tint_from=?,tint_to=?,is_active=? WHERE id=?`,
       [c.name, c.title, c.sub, c.icon, c.image, c.foods, c.blurb, c.tintFrom, c.tintTo, c.isActive, id]);
   } catch (e) { dupMsg(e, "A category with that name"); }
-  if (old.image !== c.image) removeUpload(old.image);
   const row = await queryOne("SELECT c.*, (SELECT COUNT(*) FROM products p WHERE p.category_id = c.id) AS product_count FROM categories c WHERE c.id = ?", [id]);
   res.json({ category: adminCat(row) });
 });
@@ -136,7 +133,6 @@ r.delete("/categories/:id", async (req, res) => {
   const n = await queryOne("SELECT COUNT(*) AS n FROM products WHERE category_id = ?", [id]);
   if (n.n > 0) throw new HttpError(409, `This category still has ${n.n} product${n.n === 1 ? "" : "s"}. Move or delete them first - or switch the category to Hidden instead.`);
   await query("DELETE FROM categories WHERE id = ?", [id]);
-  removeUpload(old.image);
   res.json({ ok: true });
 });
 
@@ -199,7 +195,6 @@ r.put("/products/:id", async (req, res) => {
     `UPDATE products SET category_id=?,name=?,price=?,unit=?,tag=?,image=?,rating=?,popularity=?,stock=?,is_active=?
      ${clearArt ? ",art_emoji=NULL,art_from=NULL,art_to=NULL" : ""} WHERE id=?`,
     [p.categoryId, p.name, p.price, p.unit, p.tag, p.image, p.rating, p.popularity, p.stock, p.isActive, id]);
-  if (old.image !== p.image) removeUpload(old.image);
   res.json({ product: await getProduct(id) });
 });
 
@@ -216,7 +211,6 @@ r.delete("/products/:id", async (req, res) => {
   const old = await queryOne("SELECT * FROM products WHERE id = ?", [id]);
   if (!old) throw notFound("Product not found.");
   await query("DELETE FROM products WHERE id = ?", [id]); // past orders keep their own copy of name & price
-  removeUpload(old.image);
   res.json({ ok: true });
 });
 
