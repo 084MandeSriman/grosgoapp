@@ -1,0 +1,17 @@
+.back-arrow { display: none; }
+
+@media (max-width: 760px) {
+  .back-arrow {
+    display: inline-flex; align-items: center; gap: 10px;
+    margin: 0 0 14px; color: #22351c;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .back-arrow-icon {
+    width: 42px; height: 42px; display: grid; place-items: center;
+    border-radius: 50%; background: #fff8e6; border: 1px solid #faeecd;
+    box-shadow: 0 6px 16px rgba(32, 49, 26,.08);
+    transition: transform .15s ease, background .2s;
+  }
+  .back-arrow:active .back-arrow-icon { transform: scale(.92); background: #fcf5e3; }
+  .back-arrow > span:last-child { font-size: 12px; font-weight: 700; color: #6c8464; }
+}

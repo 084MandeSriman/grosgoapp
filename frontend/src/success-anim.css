@@ -1,0 +1,36 @@
+/* Order success - new animation (os-*) */
+.os-intro { position: fixed; inset: 0; z-index: 200; display: grid; place-items: center; overflow: hidden; background: #fff1ce; pointer-events: none;
+  animation: osOut .5s 2.3s ease forwards; }
+.os-scene { position: relative; text-align: center; }
+.os-basket { position: relative; width: 120px; height: 110px; margin: 0 auto; }
+.os-basket b { display: block; font-size: 88px; font-weight: 400; line-height: 1; animation: osBounce 1.5s .15s ease both; }
+.os-drop { position: absolute; left: 50%; top: -10px; font-size: 32px; opacity: 0;
+  animation: osDrop .6s calc(.1s + var(--i) * .16s) cubic-bezier(.3, 1.2, .5, 1) forwards; }
+.os-text { margin: 18px 0 0; font-size: 14px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: #416236; animation: osText 1.3s .1s ease both; }
+.os-burst { position: absolute; left: 50%; top: 50%; width: 64px; height: 64px; margin: -32px 0 0 -32px; border-radius: 50%; background: #416236; transform: scale(0);
+  animation: osBurst .6s 1.4s cubic-bezier(.65, 0, .35, 1) forwards; }
+.os-check { position: absolute; left: 50%; top: 50%; width: 104px; height: 104px; margin: -52px 0 0 -52px; opacity: 0; animation: osShow .01s 1.85s forwards; }
+.os-check path { fill: none; stroke: #fff8e6; stroke-width: 3.2; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 60; stroke-dashoffset: 60; animation: osDraw .45s 1.9s ease forwards; }
+
+@keyframes osDrop { 0% { opacity: 0; transform: translate(calc(-50% + var(--x)), -150px) scale(1); } 55% { opacity: 1; transform: translate(calc(-50% + var(--x)), 14px) scale(1); }
+  100% { opacity: 0; transform: translate(calc(-50% + var(--x)), 44px) scale(.5); } }
+@keyframes osBounce { 0%, 100% { transform: scale(1); } 22% { transform: scale(1.07, .94); } 34% { transform: scale(.97, 1.04); } 48% { transform: scale(1.07, .94); } 60% { transform: scale(.98, 1.03); }
+  72% { transform: scale(1.06, .95); } 84% { transform: scale(1); } }
+@keyframes osText { 0% { opacity: 0; transform: translateY(8px); } 15%, 78% { opacity: 1; transform: none; } 100% { opacity: 0; } }
+@keyframes osBurst { to { transform: scale(46); } }
+@keyframes osShow { to { opacity: 1; } }
+@keyframes osDraw { to { stroke-dashoffset: 0; } }
+@keyframes osOut { to { opacity: 0; visibility: hidden; } }
+
+/* falling logo leaves + confetti */
+.os-confetti { position: fixed; inset: 0; z-index: 150; overflow: hidden; pointer-events: none; }
+.os-confetti i { position: absolute; top: -28px; left: calc(var(--l) * 1%); width: 9px; height: 14px; border-radius: 3px; background: var(--c);
+  animation: osFall var(--t) var(--d) cubic-bezier(.3, .6, .4, 1) both; }
+.os-confetti i.leaf { width: 24px; height: 17px; border-radius: 0; background: url(/logo/leaf.png) center / contain no-repeat; }
+@keyframes osFall { 0% { opacity: 1; transform: translate3d(0, 0, 0) rotate(0); } 85% { opacity: 1; } 100% { opacity: 0; transform: translate3d(var(--dx), 108vh, 0) rotate(var(--r)); } }
+
+@media (prefers-reduced-motion: reduce) { .os-intro, .os-confetti { display: none; } }
+/* success check: solid green */
+.success-check { background: #416236; color: #fff8e6; border: 0;
+  box-shadow: 0 0 0 10px rgba(65, 98, 54, .14), 0 0 0 22px rgba(65, 98, 54, .07), 0 18px 30px -12px rgba(44, 69, 37, .55); }
+.success-check svg { stroke: #fff8e6; }

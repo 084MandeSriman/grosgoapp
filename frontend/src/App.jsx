@@ -1,0 +1,92 @@
+import { useEffect, useRef, useState } from "react";
+import { AnimatePresence, motion } from "motion/react";
+import { Link, Navigate, Route, Routes, useLocation, useNavigate } from "react-router-dom";
+import { Check } from "lucide-react";
+import BottomNav from "./components/layout/BottomNav.jsx";
+import RouteProgress from "./components/layout/RouteProgress.jsx";
+import CategorySheet from "./components/ui/CategorySheet.jsx";
+import CartBar from "./components/layout/CartBar.jsx";
+import Footer from "./components/layout/Footer.jsx";
+import Header from "./components/layout/Header.jsx";
+import PageFrame from "./components/layout/PageFrame.jsx";
+import ScrollTop from "./components/layout/ScrollTop.jsx";
+import ScrollProgress from "./components/ui/ScrollProgress.jsx";
+import { PRODUCTS } from "./data/products.js";
+import { usePersistentCart } from "./hooks/usePersistentCart.js";
+import AboutPage from "./pages/AboutPage.jsx";
+import CartPage from "./pages/CartPage.jsx";
+import CategoriesPage from "./pages/CategoriesPage.jsx";
+import CategoryPage from "./pages/CategoryPage.jsx";
+import CheckoutPage from "./pages/CheckoutPage.jsx";
+import ComboPage from "./pages/ComboPage.jsx";
+import CombosPage from "./pages/CombosPage.jsx";
+import CreateAccount from "./pages/CreateAccount.jsx";
+import DealPage from "./pages/DealPage.jsx";
+import DealsPage from "./pages/DealsPage.jsx";
+import Home from "./pages/Home.jsx";
+import LoginPage from "./pages/LoginPage.jsx";
+import PaymentPage from "./pages/PaymentPage.jsx";
+import ProductListing from "./pages/ProductListing.jsx";
+import ProductPage from "./pages/ProductPage.jsx";
+import ProfilePage from "./pages/ProfilePage.jsx";
+import SuccessPage from "./pages/SuccessPage.jsx";
+import TrackingPage from "./pages/TrackingPage.jsx";
+import { flyToCart, isProductPath } from "./utils/helpers.js";
+import { api, getToken, setToken } from "./api.js";
+
+function App(){
+ const location=useLocation();const navigate=useNavigate();const {cart,add,decrement,remove,replace,count,subtotal}=usePersistentCart();
+ const [user,setUser]=useState(()=>{try{return JSON.parse(localStorage.getItem("grosgo-user")||"null")}catch{return null}});
+ const [searchValue,setSearchValue]=useState("");const [searchOpen,setSearchOpen]=useState(false);
+ const [scrolled,setScrolled]=useState(false);const [showTop,setShowTop]=useState(false);
+ useEffect(()=>{const on=()=>{setScrolled(window.scrollY>20);setShowTop(window.scrollY>500)};on();window.addEventListener("scroll",on,{passive:true});return()=>window.removeEventListener("scroll",on)},[]);
+ const [toast,setToast]=useState("");const toastTimer=useRef(null);
+ const showToast=(msg)=>{setToast(msg);clearTimeout(toastTimer.current);toastTimer.current=setTimeout(()=>setToast(""),1900)};
+ const addFx=(id,source)=>{add(id);flyToCart(source)}; const addBundle=(items,source,name,anchor)=>{items.forEach(([id,q])=>{for(let i=0;i<q;i++)add(id)});showToast(`${name} added to your basket`);flyToCart(source,anchor)};
+ const hideBarOn=["/cart","/checkout","/payment","/success","/tracking","/login","/create-account"];
+ useEffect(()=>{localStorage.setItem("grosgo-user",JSON.stringify(user))},[user]);
+ useEffect(()=>{const close=()=>setSearchOpen(false);document.addEventListener("click",close);return()=>document.removeEventListener("click",close)},[]);
+ const login=async(email,password)=>{const d=await api("/auth/login",{method:"POST",body:{email,password}});setToken(d.token);setUser(d.user)};
+ const register=async(name,email,password)=>{const d=await api("/auth/register",{method:"POST",body:{name,email,password}});setToken(d.token);setUser(d.user)};
+ const clearSession=()=>{setToken(null);setUser(null);localStorage.removeItem("grosgo-user")};
+ const logout=()=>{api("/auth/logout",{method:"POST"}).catch(()=>{});clearSession();navigate("/")};
+ /* keep the session honest: validate the saved token on start, drop old demo sessions, react to expiry */
+ useEffect(()=>{if(!getToken()){if(user)clearSession();return}api("/me").then(d=>setUser(d.user)).catch(e=>{if(e.status===401)clearSession()});const out=()=>clearSession();window.addEventListener("grosgo-unauth",out);return()=>window.removeEventListener("grosgo-unauth",out)},[]);
+ /* basket follows the customer: merge on sign-in, then save changes to the server */
+ const cartReady=useRef(false);
+ useEffect(()=>{if(!user?.id){cartReady.current=false;return}let live=true;api("/cart").then(d=>{if(!live)return;const m={...d.items};Object.entries(cart).forEach(([id,q])=>{m[id]=Math.max(m[id]||0,q)});replace(m);cartReady.current=true}).catch(()=>{cartReady.current=true});return()=>{live=false}},[user?.id]);
+ useEffect(()=>{if(!user?.id||!cartReady.current)return;const t=setTimeout(()=>{api("/cart",{method:"PUT",body:{items:cart}}).catch(()=>{})},600);return()=>clearTimeout(t)},[cart,user?.id]);
+ const protectedPaths=["/checkout","/payment","/success","/tracking","/profile"]; if(!user)return <div className="app-shell auth-gate"><Routes location={location}><Route path="/create-account" element={<CreateAccount onLogin={register}/>}/><Route path="*" element={<LoginPage onLogin={login}/>}/></Routes></div>;
+ return <div className={`app-shell ${scrolled?"is-scrolled":""}`} onClick={e=>{if(!e.target.closest(".search-box"))setSearchOpen(false)}}>
+  <ScrollTop/>
+  <ScrollProgress/>
+  <RouteProgress/>
+  <CategorySheet cart={cart} add={add} decrement={decrement} onAdd={addFx}/>
+  <Header cartCount={count} authenticated={!!user} onLogout={logout} searchValue={searchValue} setSearchValue={setSearchValue} searchOpen={searchOpen} setSearchOpen={setSearchOpen}/>
+  <PageFrame><Routes location={location} key={location.pathname}>
+    <Route path="/" element={<Home cart={cart} add={add} decrement={decrement} authenticated={true} onAdd={addFx} userName={user?.name}/>}/>    <Route path="/best-sellers" element={<ProductListing cart={cart} add={add} decrement={decrement} onAdd={addFx}/>}/>
+    <Route path="/categories" element={<CategoriesPage/>}/>
+    <Route path="/categories/:slug" element={<CategoryPage cart={cart} add={add} decrement={decrement} onAdd={addFx}/>}/>
+    <Route path="/products/:id" element={<ProductPage cart={cart} add={add} decrement={decrement} onAdd={addFx}/>}/>
+    <Route path="/deals" element={<DealsPage/>}/>
+    <Route path="/deals/:slug" element={<DealPage cart={cart} add={add} decrement={decrement} onAdd={addFx}/>}/>
+    <Route path="/combos" element={<CombosPage/>}/>
+    <Route path="/combos/:slug" element={<ComboPage cart={cart} add={add} decrement={decrement} onAdd={addFx} onBundle={addBundle}/>}/>
+    <Route path="/about" element={<AboutPage/>}/>
+    <Route path="/login" element={<Navigate to="/" replace/>}/>
+    <Route path="/create-account" element={<Navigate to="/" replace/>}/>
+    <Route path="/cart" element={<CartPage cart={cart} add={add} decrement={decrement} remove={remove} subtotal={subtotal}/>}/>
+    <Route path="/checkout" element={<CheckoutPage subtotal={subtotal} cart={cart}/>}/>
+    <Route path="/payment" element={<PaymentPage cart={cart} subtotal={subtotal} clearCart={()=>{Object.keys(cart).forEach(k=>remove(Number(k)))}} onLogin={login}/>}/>
+    <Route path="/success" element={<SuccessPage/>}/>
+    <Route path="/tracking" element={<TrackingPage/>}/>
+    <Route path="/profile" element={<ProfilePage user={user} onLogout={logout} onUserChange={setUser}/>}/>
+    <Route path="*" element={<div className="wrap page-content"><h1>Page not found</h1><Link to="/">Return home</Link></div>}/>
+  </Routes></PageFrame>
+  <Footer/>
+  <BottomNav cartCount={count}/>
+  <CartBar count={count} subtotal={subtotal} visible={!hideBarOn.includes(location.pathname) && !isProductPath(location.pathname)}/>  <AnimatePresence>{toast&&<motion.div className="toast" initial={{opacity:0,y:15,scale:.95}} animate={{opacity:1,y:0,scale:1}} exit={{opacity:0,y:10}}><Check size={17}/>{toast}</motion.div>}</AnimatePresence>
+ </div>;
+}
+
+export default App;

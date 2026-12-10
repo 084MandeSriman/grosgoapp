@@ -1,0 +1,37 @@
+/* Best sellers (home) - compact luxury cards */
+.bs-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+@media (min-width: 700px)  { .bs-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; } }
+@media (min-width: 1000px) { .bs-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px; } }
+
+.best-section .product-card { display: flex; flex-direction: column; padding: 6px; border-radius: 22px; overflow: hidden; background: #fff8e6; border: 1px solid rgba(65, 98, 54, .14);
+  box-shadow: 0 10px 24px -18px rgba(44, 69, 37, .5); transition: transform .35s cubic-bezier(.22, 1, .36, 1), box-shadow .35s ease; }
+.best-section .product-photo { position: relative; height: auto !important; aspect-ratio: 1 / .86; border-radius: 17px; overflow: hidden; background: #f4ead0; }
+.best-section .product-photo img { width: 100%; height: 100%; object-fit: cover; transition: transform .8s cubic-bezier(.22, 1, .36, 1); }
+.best-section .photo-shade { display: none; }
+.best-section .product-tag { background: #fff8e6; color: #416236; border: 1px solid rgba(65, 98, 54, .18); box-shadow: none; font-size: 9.5px; font-weight: 800; letter-spacing: .08em; padding: 5px 10px; border-radius: 999px; }
+.best-section .heart-button { background: #fff8e6; color: #416236; border: 1px solid rgba(65, 98, 54, .18); box-shadow: none; }
+.best-section .heart-button.liked { color: #d75108; }
+
+.best-section .product-details { display: flex; flex-direction: column; flex: 1; gap: 6px; padding: 11px 8px 6px; }
+.best-section .product-meta { display: flex; align-items: center; justify-content: space-between; font-size: 10.5px; font-weight: 600; color: #7a9272; }
+.best-section .rating { color: #d75108; font-weight: 800; }
+.best-section .product-details h3 { margin: 0; font-size: 14.5px; line-height: 1.3; font-weight: 800; letter-spacing: -.2px; color: #263a1f;
+  display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.best-section .product-bottom { margin-top: auto; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-top: 4px; }
+.best-section .price { font-size: 18px; font-weight: 800; color: #416236; }
+.best-section .price small { font-size: 10.5px; font-weight: 600; color: #7a9272; }
+.best-section .add-button { display: inline-flex; align-items: center; justify-content: center; gap: 5px; height: 36px; padding: 0 15px; border-radius: 999px; background: #416236; color: #fff8e6;
+  font-size: 11.5px; font-weight: 800; letter-spacing: .06em; border: 0; transition: background .25s ease; }
+.best-section .add-button:hover { background: #d75108; }
+.best-section .stepper { border-radius: 999px; background: rgba(65, 98, 54, .12); color: #416236; }
+
+@media (max-width: 699px) {
+  .best-section .product-bottom { flex-direction: column; align-items: stretch; gap: 8px; }
+  .best-section .add-button, .best-section .stepper { width: 100%; justify-content: space-between; }
+  .best-section .add-button { justify-content: center; }
+}
+@media (hover: hover) {
+  .best-section .product-card:hover { transform: translateY(-5px); box-shadow: 0 24px 38px -22px rgba(44, 69, 37, .6); }
+  .best-section .product-card:hover .product-photo img { transform: scale(1.07); }
+  .best-section .add-button:hover { background: #d75108; }
+}

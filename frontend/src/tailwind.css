@@ -1,0 +1,24 @@
+/* Tailwind for GrosGo - utilities only (no preflight) so the pages not yet redesigned keep working */
+@import "tailwindcss/theme.css";
+@import "tailwindcss/utilities.css";
+
+@theme {
+  --color-gg-green: #416236;
+  --color-gg-dark: #2c4525;
+  --color-gg-leaf: #a2c696;
+  --color-gg-cream: #fff1ce;
+  --color-gg-paper: #fff8e6;
+  --color-gg-orange: #d75108;
+  --color-gg-ink: #263a1f;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}

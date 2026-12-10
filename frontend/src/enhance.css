@@ -1,0 +1,177 @@
+/* =====================================================================
+   GROSGO v5 — "FRESH MARKET"  theme + motion layer
+   Loaded LAST (after styles.css / mobile.css) so it only refines them.
+   Palette is taken from the GrosGo logo (leaf green + orange) and
+   extended with produce colours: sprout, mango, tomato.
+   Works on desktop AND phones. All motion respects reduced-motion.
+   ===================================================================== */
+
+:root {
+  --forest: #22351c;   /* deep leaf  – headers, footer, primary buttons   */
+  --leaf:   #416236;   /* logo green – links, icons, active states        */
+  --fresh:  #6ea75b;   /* fresh herb – progress, highlights               */
+  --sprout: #a2c696;   /* new shoot  – glows, light accents on dark       */
+  --mint:   #fbf1d6;   /* mint wash  – chips, soft backgrounds            */
+  --mango:  #f57c3b;   /* mango      – the one "look here" colour         */
+  --carrot: #f47835;   /* logo orange – cart, hover actions               */
+  --tomato: #d75108;   /* tomato     – likes, errors, urgent deals        */
+  --spring: cubic-bezier(.34, 1.56, .64, 1);
+  --glide:  cubic-bezier(.22, 1, .36, 1);
+}
+
+/* ---------- base polish ---------- */
+::selection { background: var(--sprout); color: var(--forest); }
+html { scrollbar-color: #92bc84 #fdf6e3; scrollbar-width: thin; }
+:focus-visible { outline: 3px solid var(--leaf); outline-offset: 3px; }
+input:focus-visible, select:focus-visible { outline-offset: 1px; }
+.hero :focus-visible, .footer :focus-visible, .collection-hero :focus-visible, .cart-bar:focus-visible, .deal-card:focus-visible { outline-color: var(--mango); }
+
+/* soft "sun through the shop window" wash behind desktop pages */
+@media (min-width: 761px) {
+  .page-frame {
+    background-image:
+      radial-gradient(1100px 520px at 105% -8%, rgba(162, 198, 150, .22), transparent 62%),
+      radial-gradient(820px 460px at -8% 38%, rgba(245, 124, 59, .09), transparent 60%);
+    background-repeat: no-repeat;
+  }
+}
+
+/* ---------- top progress bar + nav ---------- */
+.scroll-progress { background: linear-gradient(90deg, var(--fresh), var(--mango), var(--carrot)); }
+.nav-link:after { height: 3px; border-radius: 3px 3px 0 0; background: linear-gradient(90deg, var(--fresh), var(--carrot)); }
+.topline { background: linear-gradient(90deg, var(--forest), #416236 55%, var(--forest)); background-size: 200% 100%; animation: toplineFlow 12s ease-in-out infinite alternate; }
+@keyframes toplineFlow { to { background-position: 100% 0; } }
+
+/* ---------- buttons: one system, same feel everywhere ---------- */
+.button { position: relative; overflow: hidden;
+  transition: transform .25s var(--glide), box-shadow .25s, background .25s, translate .3s var(--glide); }
+.button-dark { background: linear-gradient(135deg, var(--forest), var(--leaf)); }
+.button-dark:hover { background: linear-gradient(135deg, var(--leaf), #416236); box-shadow: 0 12px 26px rgba(34, 53, 28, .28); }
+.button-dark::before { content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(110deg, transparent 35%, rgba(255, 248, 230, .28) 50%, transparent 65%);
+  translate: -120% 0; transition: translate .7s var(--glide); }
+.button-dark:hover::before { translate: 120% 0; }
+.button svg { transition: transform .3s var(--glide); }
+.button:hover svg:last-child { transform: translateX(3px); }
+
+/* tap / click ripple (desktop + phone) */
+.ripple { position: absolute; width: 10px; height: 10px; border-radius: 50%; translate: -50% -50%; pointer-events: none;
+  background: rgba(255, 248, 230, .5); animation: rippleOut .6s ease-out forwards; }
+.button-cream .ripple, .button-outline .ripple, .add-button .ripple { background: rgba(65, 98, 54, .22); }
+@keyframes rippleOut { from { opacity: .8; scale: 1; } to { opacity: 0; scale: 24; } }
+
+/* ---------- HERO: sunlight that follows the cursor, mango call-to-action ---------- */
+.hero::before { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; mix-blend-mode: screen;
+  background: radial-gradient(440px 340px at var(--mx, 74%) var(--my, 26%), rgba(245, 124, 59, .34), rgba(245, 124, 59, 0) 70%);
+  animation: sunBreath 7s ease-in-out infinite alternate; }
+@keyframes sunBreath { from { opacity: .6; scale: 1; } to { opacity: 1; scale: 1.07; } }
+.hero-image { animation: heroDrift 26s ease-in-out infinite alternate; }
+@keyframes heroDrift { from { scale: 1; } to { scale: 1.08; } }
+
+.hero h1 em, .editorial-copy h2 em, .about-hero h1 em, .success-heading h1 em { color: var(--mango); }
+.editorial-copy h2 em, .about-hero h1 em, .success-heading h1 em { color: var(--carrot); }
+.kicker-dot { background: var(--mango); box-shadow: 0 0 0 0 rgba(245, 124, 59, .55); animation: dotPulse 2.2s ease-out infinite; }
+@keyframes dotPulse { to { box-shadow: 0 0 0 11px rgba(245, 124, 59, 0); } }
+
+.hero .button-cream { background: var(--mango); color: var(--forest); font-weight: 800;
+  box-shadow: 0 10px 28px rgba(245, 124, 59, .32); animation: ctaPulse 2.8s ease-out infinite; }
+.hero .button-cream:hover { background: #f79764; animation: none; }
+@keyframes ctaPulse { 0% { box-shadow: 0 10px 28px rgba(245, 124, 59, .32), 0 0 0 0 rgba(245, 124, 59, .5); }
+  70%, 100% { box-shadow: 0 10px 28px rgba(245, 124, 59, .32), 0 0 0 15px rgba(245, 124, 59, 0); } }
+.hero-rating { color: var(--mango); }
+.hero-note { animation: noteFloat 6s ease-in-out 1.6s infinite; }
+@keyframes noteFloat { 0%, 100% { translate: 0 0; } 50% { translate: 0 -7px; } }
+
+/* floating produce reacts to the mouse (set by enhance.js) */
+.floaters i { translate: calc(var(--px, 0) * var(--dp, 14) * 1px) calc(var(--py, 0) * var(--dp, 14) * 1px); transition: translate .45s var(--glide); }
+.floaters i:nth-child(1) { --dp: 16; } .floaters i:nth-child(2) { --dp: -26; } .floaters i:nth-child(3) { --dp: 34; }
+.floaters i:nth-child(4) { --dp: -14; } .floaters i:nth-child(5) { --dp: 24; } .floaters i:nth-child(6) { --dp: -32; }
+
+/* ---------- section titles: gradient word that slowly flows ---------- */
+.hl { font-style: normal; background: linear-gradient(100deg, var(--leaf) 0%, var(--fresh) 45%, var(--carrot) 100%);
+  background-size: 220% 100%; -webkit-background-clip: text; background-clip: text; color: transparent;
+  -webkit-text-fill-color: transparent; animation: hlFlow 8s ease-in-out infinite alternate; }
+@keyframes hlFlow { to { background-position: 100% 0; } }
+.eyebrow { color: #537f45; }
+
+/* ---------- product cards ---------- */
+.product-card { position: relative; }
+.product-card:not(:has(.product-image))::after, .combo-card::after, .trust-card::after, .value-card::after {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; opacity: 0; transition: opacity .3s;
+  background: radial-gradient(300px circle at var(--mx, 50%) var(--my, 50%), rgba(162, 198, 150, .24), transparent 62%); }
+.combo-card, .trust-card, .value-card { position: relative; overflow: hidden; }
+@media (hover: hover) and (pointer: fine) {
+  .product-card:hover::after, .combo-card:hover::after, .trust-card:hover::after, .value-card:hover::after { opacity: 1; }
+}
+.product-tag { background: rgba(245, 124, 59, .95); color: #192614; }
+.price { color: var(--forest); }
+.heart-button.liked { color: var(--tomato); }
+
+/* ADD button: solid leaf, turns carrot on hover; shine only on hover (no endless loops) */
+.add-button { background: var(--leaf); border-color: var(--leaf); color: #fff8e6;
+  transition: background .25s, border-color .25s, transform .3s var(--spring), box-shadow .25s; }
+.add-button:hover { background: var(--carrot); border-color: var(--carrot); box-shadow: 0 8px 18px rgba(244, 120, 53, .35); }
+.add-button:after { animation: none; opacity: 0; }
+.add-button:hover:after { opacity: 1; animation: shine .9s ease-out 1 both; }
+.stepper { border-color: var(--fresh); background: var(--mint); }
+
+/* leaf burst that pops out of the ADD button (spawned by enhance.js) */
+.burst { position: fixed; left: 0; top: 0; width: 0; height: 0; pointer-events: none; z-index: 9998; }
+.burst i { position: absolute; left: 0; top: 0; width: var(--sz, 9px); height: var(--sz, 9px);
+  border-radius: 55% 0 55% 0; background: var(--c); translate: -50% -50%; animation: burstOut .8s cubic-bezier(.2, .8, .3, 1) forwards; }
+@keyframes burstOut { 0% { opacity: 1; scale: .4; rotate: 0deg; }
+  100% { opacity: 0; scale: 1.1; rotate: var(--rot); translate: calc(-50% + var(--dx)) calc(-50% + var(--dy)); } }
+
+/* ---------- categories & chips ---------- */
+.category-orb::after { content: ""; position: absolute; inset: -6px; border-radius: 50%; border: 2px solid var(--fresh);
+  opacity: 0; scale: .9; pointer-events: none; transition: opacity .3s, scale .45s var(--spring); }
+.category-card:hover .category-orb::after { opacity: .75; scale: 1; }
+.cat-chip.current, .category-rail button.selected { background: var(--mint); border-color: var(--fresh); color: var(--forest); }
+.trust-card:hover .trust-icon { animation: iconWiggle .6s var(--spring); }
+@keyframes iconWiggle { 0%, 100% { rotate: 0deg; } 30% { rotate: -12deg; scale: 1.1; } 65% { rotate: 8deg; } }
+
+/* ---------- accents on dark photo cards ---------- */
+.deal-card > div > span, .collection-hero .eyebrow, .auth-image-overlay .eyebrow, .bundle-total small { color: var(--mango); }
+.collection-stats span { border-color: rgba(245, 124, 59, .4); }
+
+/* ---------- floating basket bar, toast, footer ---------- */
+.cart-bar { background: linear-gradient(135deg, var(--forest), var(--leaf)); }
+.cart-bar-cta { background: var(--mango); color: var(--forest); }
+.toast { background: linear-gradient(135deg, var(--forest), var(--leaf)); border: 1px solid rgba(162, 198, 150, .35); animation: toastIn .45s var(--spring) both; }
+@keyframes toastIn { from { opacity: 0; translate: 0 18px; scale: .94; } to { opacity: 1; translate: 0 0; scale: 1; } }
+.footer { background: radial-gradient(900px 320px at 100% 0, rgba(110, 167, 91, .26), transparent 60%), linear-gradient(180deg, var(--forest), #1a2815); }
+.footer-social span { transition: transform .3s var(--spring), background .25s, border-color .25s; }
+.footer-social span:hover { transform: translateY(-3px) rotate(-6deg); background: var(--fresh); border-color: var(--fresh); }
+
+/* ---------- phone-only touches ---------- */
+@media (max-width: 760px) {
+  .bn-item.active .bn-icon { animation: bnPop .55s var(--spring); }
+  .bn-badge { background: var(--carrot); }
+  .hero::before { background: radial-gradient(300px 260px at 82% 18%, rgba(245, 124, 59, .38), rgba(245, 124, 59, 0) 70%); }
+  .cart-bar::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+    background: linear-gradient(110deg, transparent 35%, rgba(255, 248, 230, .16) 50%, transparent 65%);
+    translate: -120% 0; animation: barSheen 5s ease-in-out 1.5s infinite; }
+  .cart-bar { position: relative; overflow: hidden; }
+}
+@keyframes bnPop { 0% { scale: .7; rotate: -14deg; } 60% { scale: 1.28; rotate: 7deg; } 100% { scale: 1; rotate: 0deg; } }
+@keyframes barSheen { 0%, 60% { translate: -120% 0; } 100% { translate: 120% 0; } }
+
+/* ---------- respect people who ask for less motion ---------- */
+@media (prefers-reduced-motion: reduce) {
+  .topline, .hero::before, .hero-image, .kicker-dot, .hero .button-cream, .hero-note, .hl, .toast,
+  .bn-item.active .bn-icon, .cart-bar::after { animation: none !important; }
+  .floaters i { translate: none !important; }
+  .button-dark::before { display: none; }
+  .burst { display: none; }
+}
+@media (min-width: 761px) {
+  .auth-image, .auth-image-alt { clip-path: none; }
+  .auth-image::before {
+    content: ""; position: absolute; top: -1px; right: -1px; bottom: -1px; width: 12%;
+    background: #fff8e6; clip-path: polygon(100% 0, 100% 100%, 0 100%);
+    z-index: 3; pointer-events: none;
+  }
+  .auth-image-alt::before { width: 10%; }
+  .auth-image-overlay { right: 16%; }
+}
+@media (max-width: 760px) { .auth-image::before { display: none; } }
