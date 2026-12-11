@@ -1,26 +1,83 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
-import { CircleUserRound, Gift, Heart, Home, Info, LayoutGrid, LogOut, Search, ShoppingBag, Star, Tag, UserRound, X } from "lucide-react";import { PRODUCTS } from "../../data/products.js";
+import { Link, NavLink, useNavigate } from "react-router-dom";
+import { CircleUserRound, Gift, Heart, Home, LayoutGrid, LogOut, Search, ShoppingBag, Star, Tag, UserRound, X } from "lucide-react";
+import { PRODUCTS } from "../../data/products.js";
 import { NAV } from "../../data/site.js";
-import { money } from "../../utils/helpers.js";
+import ProductArt from "../ui/ProductArt.jsx";
+import ProductLink from "../ui/ProductLink.jsx";
 import "../../header.css";
 
-const NAV_ICONS={"HOME":Home,"BEST SELLERS":Star,"CATEGORIES":LayoutGrid,"DEALS":Tag,"COMBOS":Gift,"ABOUT US":Info};
+const NAV_ICONS={"HOME":Home,"BEST SELLERS":Star,"CATEGORIES":LayoutGrid,"DEALS":Tag,"COMBOS":Gift};
 const NavIcon=({label})=>{const I=NAV_ICONS[label];return I?<I size={17}/>:null};
-export default function Header({cartCount,authenticated,onLogout,searchValue,setSearchValue,searchOpen,setSearchOpen}){
-  const navigate=useNavigate(); const location=useLocation(); const [mobileOpen,setMobileOpen]=useState(false);
+export default function Header({cartCount,authenticated,onLogout}){
+  const navigate = useNavigate();
+  const searchInput = useRef(null);
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const [searchValue, setSearchValue] = useState("");
+  const [searchOpen, setSearchOpen] = useState(false);
   useEffect(()=>{if(!mobileOpen)return;const onKey=e=>{if(e.key==="Escape")setMobileOpen(false)};document.addEventListener("keydown",onKey);const prev=document.body.style.overflow;document.body.style.overflow="hidden";return()=>{document.removeEventListener("keydown",onKey);document.body.style.overflow=prev}},[mobileOpen]);
-  const suggestions=PRODUCTS.filter(p=>p.name.toLowerCase().includes(searchValue.toLowerCase())||p.category.toLowerCase().includes(searchValue.toLowerCase())).slice(0,4);
+  const query = searchValue.trim().toLowerCase();
+  const showSuggestions = searchOpen && Boolean(query);
+  const suggestions = showSuggestions
+    ? PRODUCTS.filter(({ name }) => name.toLowerCase().includes(query))
+        .sort((a, b) => Number(b.name.toLowerCase().startsWith(query)) - Number(a.name.toLowerCase().startsWith(query)))
+        .slice(0, 6)
+    : [];
+
+  function submitSearch(event) {
+    event.preventDefault();
+    if (!query) return;
+    setSearchOpen(false);
+    navigate(`/best-sellers?search=${encodeURIComponent(searchValue.trim())}`);
+  }
+
   return <header className={`site-header ${mobileOpen?"menu-open":""}`}>
     <div className="header-main wrap">
       <button className={`mobile-menu icon-button ${mobileOpen?"is-open":""}`} aria-label={mobileOpen?"Close menu":"Open menu"} aria-expanded={mobileOpen} onClick={()=>setMobileOpen(v=>!v)}><span className="burger" aria-hidden="true"><i/><i/><i/></span></button>
       <Link to="/" className="brand" aria-label="GrosGo home"><img className="brand-logo" src="/logo/logo-header.png" alt="GrosGo" draggable="false"/></Link>
-      <div className={`search-box ${searchOpen?"search-focused":""}`}>
-        <Search size={18}/><input value={searchValue} onFocus={()=>setSearchOpen(true)} onChange={e=>setSearchValue(e.target.value)} onKeyDown={e=>{if(e.key==="Enter"){navigate(`/best-sellers?search=${encodeURIComponent(searchValue)}`);setSearchOpen(false)}}} placeholder="Search rice, ghee, mangoes…" aria-label="Search groceries"/>
-        {searchValue&&<button className="clear-search" onClick={()=>setSearchValue("")}><X size={14}/></button>}
-        <AnimatePresence>{searchOpen&&searchValue&&<motion.div className="suggestions" initial={{opacity:0,y:8}} animate={{opacity:1,y:0}} exit={{opacity:0,y:6}}>{suggestions.map((p,i)=><motion.button key={p.id} initial={{opacity:0,x:-8}} animate={{opacity:1,x:0}} transition={{delay:i*.035}} onClick={()=>{navigate(`/best-sellers?search=${encodeURIComponent(p.name)}`);setSearchOpen(false)}}><img src={p.image} alt=""/><span>{p.name}<small>{p.category}</small></span><strong>{money(p.price)}</strong></motion.button>)}{!suggestions.length&&<p className="suggest-empty">Try rice, ghee, snacks or fresh produce.</p>}</motion.div>}</AnimatePresence>
-      </div>
+      <form className={`search-box ${searchOpen ? "search-focused" : ""}`} role="search"
+        onSubmit={submitSearch}
+        onBlur={(event) => {
+          if (!event.currentTarget.contains(event.relatedTarget)) setSearchOpen(false);
+        }}
+        onKeyDown={(event) => {
+          if (event.key !== "Escape" || !searchOpen) return;
+          searchInput.current?.focus();
+          setSearchOpen(false);
+        }}>
+        <Search size={18} aria-hidden="true" />
+        <input ref={searchInput} value={searchValue} autoComplete="off"
+          onFocus={() => setSearchOpen(true)} onClick={() => setSearchOpen(true)}
+          onChange={(event) => {
+            setSearchValue(event.target.value);
+            setSearchOpen(true);
+          }}
+          placeholder="Search groceries" aria-label="Search groceries" />
+        {searchValue && (
+          <button type="button" className="clear-search" aria-label="Clear search" onClick={() => {
+            setSearchValue("");
+            searchInput.current?.focus();
+          }}><X size={14} /></button>
+        )}
+        {showSuggestions && (
+          <div className="suggestions">
+            {suggestions.length ? (
+              <ul aria-label="Matching products">
+                {suggestions.map((product) => (
+                  <li key={product.id}>
+                    <ProductLink id={product.id} onMouseDown={(event) => event.preventDefault()}
+                      onClick={() => setSearchOpen(false)}>
+                      {product.name}
+                      <span className="search-result-thumbnail" aria-hidden="true"><ProductArt product={product} /></span>
+                    </ProductLink>
+                  </li>
+                ))}
+              </ul>
+            ) : <p className="suggest-empty" role="status">No matching products</p>}
+          </div>
+        )}
+      </form>
       <div className="header-actions">
         {!authenticated?<button className="sign-in" onClick={()=>navigate("/login")}><UserRound size={17}/> <span>Sign in</span></button>:<button className="icon-button profile-shortcut" aria-label="Profile" onClick={()=>navigate("/profile")}><CircleUserRound/></button>}
         <Link className="icon-button wishlist-shortcut" aria-label="Wishlist" to="/wishlist"><Heart /></Link>

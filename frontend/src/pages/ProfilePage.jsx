@@ -64,7 +64,7 @@ export default function ProfilePage({user,onLogout,onUserChange}){
         {tab==="Overview"&&<div>
           <div className="pf-stats">{stats.map((s,i)=><motion.div key={s.label} className="pf-stat" initial={{opacity:0,y:18}} animate={{opacity:1,y:0}} transition={{delay:.1+i*.08}}><span>{s.icon}</span><b>{s.value}</b><small>{s.label}</small></motion.div>)}</div>
           <h3 className="pf-sub">Quick actions</h3>
-          <div className="pf-actions">{[["/best-sellers","🛒","Best sellers","Most-loved picks"],["/categories","🗂️","Categories","Browse every aisle"],["/deals","🏷️","Deals","Small prices, big joy"],["/combos","🎁","Combos","Ready-made bundles"],["/about","ℹ️","About us","Our story & help"]].map(([to,e,t,s])=><Link key={to} to={to} className="pf-action"><em>{e}</em><div><b>{t}</b><small>{s}</small></div><ArrowRight size={15}/></Link>)}</div>
+          <div className="pf-actions">{[["/best-sellers","🛒","Best sellers","Most-loved picks"],["/categories","🗂️","Categories","Browse every aisle"],["/deals","🏷️","Deals","Small prices, big joy"],["/combos","🎁","Combos","Ready-made bundles"]].map(([to,e,t,s])=><Link key={to} to={to} className="pf-action"><em>{e}</em><div><b>{t}</b><small>{s}</small></div><ArrowRight size={15}/></Link>)}</div>
           <h3 className="pf-sub">Jump to an aisle</h3>
           <div className="cat-chips">{CATEGORIES.map(c=><Link key={c.slug} to={`/categories/${c.slug}`} className="cat-chip"><span>{c.icon}</span>{c.title}</Link>)}</div>
         </div>}

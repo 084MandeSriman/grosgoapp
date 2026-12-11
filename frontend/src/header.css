@@ -34,3 +34,36 @@
   .site-header .header-actions .profile-shortcut { display: none; }
 }
 .nav-drawer-foot .full-button + .full-button { margin-top: 8px; }
+
+.site-header .suggestions ul { margin: 0; padding: 0; list-style: none; }
+.site-header .suggestions a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 5px 12px;
+  border-radius: 9px;
+  color: #263a1f;
+  font-size: 14px;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+.site-header .suggestions .search-result-thumbnail {
+  position: relative;
+  display: block;
+  flex: 0 0 36px;
+  width: 36px;
+  height: 36px;
+  overflow: hidden;
+  border-radius: 8px;
+  background: #f6efd9;
+}
+.site-header .search-result-thumbnail img,
+.site-header .search-result-thumbnail .art-tile {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.site-header .search-result-thumbnail .art-emoji { font-size: 18px; }
+.site-header .suggestions a:hover,
+.site-header .suggestions a:focus-visible { background: #f1ead5; }

@@ -6,7 +6,7 @@ import WishlistButton from "../components/ui/WishlistButton.jsx";
 import ProductArt from "../components/ui/ProductArt.jsx";
 import ProductLink from "../components/ui/ProductLink.jsx";
 import { PRODUCTS } from "../data/products.js";
-import { CATEGORIES, DEALS } from "../data/catalog.js";
+import { CATEGORIES } from "../data/catalog.js";
 import { hideBroken, money } from "../utils/helpers.js";
 import "./home-products.css";
 
@@ -144,49 +144,6 @@ export default function Home({ cart, add, decrement, authenticated, onAdd, userN
         </div>
       </section>
 
-                  {/* deals + combos : one rich banner */}
-      <section className="mt-4 mb-1 px-6 md:mt-6 md:px-0">
-        <div className="relative isolate overflow-hidden rounded-[28px] bg-gradient-to-br from-gg-dark via-gg-dark to-gg-green p-4 pr-3 shadow-[0_18px_34px_-16px_rgba(44,69,37,.7),inset_0_1px_0_rgba(255,255,255,.18)] md:rounded-[32px] md:p-8 md:pr-10">
-          {/* background decoration */}
-          <span className="absolute -right-20 -top-24 -z-10 size-72 rounded-full border border-[#f4c95d]/30 md:size-[26rem]" />
-          <span className="absolute -right-8 -top-10 -z-10 size-44 rounded-full border border-[#f4c95d]/20" />
-          <span className="absolute -bottom-12 -left-10 -z-10 size-40 rounded-full bg-gg-green/50 blur-2xl" />
-          <span className="absolute inset-0 -z-10 opacity-50 [background-image:radial-gradient(rgba(255,255,255,.12)_1px,transparent_1px)] [background-size:16px_16px]" />
-
-          <div className="flex items-center justify-between gap-2 md:gap-6">
-            {/* left: text */}
-            <div className="min-w-0 flex-1">
-              <h2 className="mt-2 text-[30px] font-extrabold leading-[1.02] tracking-tight text-white md:text-5xl">
-                Deals <span className="text-[#f4c95d]">&amp;</span>
-                <br />
-                <span className="text-[#f4c95d]">Combos</span>
-              </h2>
-
-              <div className="mt-3.5 flex items-center gap-2">
-                <Link to="/deals"
-                  className="group inline-flex h-9 items-center gap-1.5 rounded-full border-[1.5px] border-[#f4c95d] px-3.5 text-xs font-extrabold tracking-wide text-[#f4c95d] transition duration-200 hover:bg-[#f4c95d]/10 active:scale-95 md:h-11 md:px-5 md:text-sm">
-                  Offers
-                  <ArrowRight size={14} strokeWidth={2.75} className="transition duration-200 group-hover:translate-x-1 group-active:translate-x-1" />
-                </Link>
-                <Link to="/combos"
-                  className="group inline-flex h-9 items-center gap-1.5 rounded-full bg-gradient-to-b from-[#f7d774] to-[#e0a92b] px-3.5 text-xs font-extrabold tracking-wide text-gg-dark shadow-md shadow-black/20 transition duration-200 active:scale-95 md:h-11 md:px-5 md:text-sm">
-                  Combos
-                  <ArrowRight size={14} strokeWidth={2.75} className="transition duration-200 group-hover:translate-x-1 group-active:translate-x-1" />
-                </Link>
-              </div>
-            </div>
-
-            {/* right: gold ring + photo */}
-            <div className="relative shrink-0">
-              <span className="absolute -inset-2 rounded-full bg-[#f4c95d]/15 blur-md" />
-              <span className="relative grid size-[124px] place-items-center overflow-hidden rounded-full bg-gg-cream text-6xl shadow-xl ring-[3px] ring-[#f4c95d] md:size-52 md:text-8xl">
-                🧺
-                {DEALS[0]?.image && <img src={DEALS[0].image} alt="" loading="lazy" onError={hideBroken} className="absolute inset-0 h-full w-full object-cover" />}
-              </span>
-            </div>
-          </div>
-        </div>
-      </section>
       {/* best sellers */}
       <ProductRow title="Best sellers" to="/best-sellers" items={bestSellers} {...row} />
 
