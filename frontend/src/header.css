@@ -30,3 +30,7 @@
 /* burger lines match the green */
 .site-header .mobile-menu .burger i { background: #416236; }
 .site-header .mobile-menu:hover .burger i { background: #fff8e6; }
+@media (max-width: 760px) {
+  .site-header .header-actions .profile-shortcut { display: none; }
+}
+.nav-drawer-foot .full-button + .full-button { margin-top: 8px; }

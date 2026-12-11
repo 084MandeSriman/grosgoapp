@@ -36,7 +36,6 @@ export default function ProfilePage({user,onLogout,onUserChange}){
   const lastAddr=order?.delivery?.address?{label:"Last delivery",line:order.delivery.address,city:order.delivery.city||"",postcode:order.delivery.postcode||""}:null;
   const fullName=`${first} ${last}`.trim()||"GrosGo Customer";
   const hour=new Date().getHours();
-  const greeting=hour<12?"Good morning":hour<18?"Good afternoon":"Good evening";
   const saveProfile=async e=>{e.preventDefault();setErr("");try{const d=await api("/me",{method:"PATCH",body:{name:fullName,email,phone,dob}});if(onUserChange)onUserChange(d.user);setSaved(true);setTimeout(()=>setSaved(false),2200)}catch(x){setErr(x.message)}};
   const saveAddr=async a=>{setErr("");try{const d=await api("/addresses",{method:"POST",body:{label:a.label,line:a.line,city:a.city,postcode:a.postcode}});setAddresses(x=>[...x,d.address]);return true}catch(x){setErr(x.message);return false}};
   const addAddress=async e=>{e.preventDefault();if(!draft.line.trim()||!draft.postcode.trim())return;if(await saveAddr(draft)){setDraft({label:"Home",line:"",city:"",postcode:""});setAdding(false)}};
@@ -49,7 +48,6 @@ export default function ProfilePage({user,onLogout,onUserChange}){
       <div className="pf-hero-body">{user?.role==="admin"&&<a href="/admin" target="_top" className="button button-cream small-button" style={{marginBottom:12}}>Open admin panel →</a>}
         <motion.div className="pf-avatar" initial={{scale:0,rotate:-30}} animate={{scale:1,rotate:0}} transition={{type:"spring",stiffness:200,damping:14}}><span>{(first||"G").slice(0,1).toUpperCase()}</span></motion.div>
         <div>
-          <motion.span className="eyebrow" initial={{opacity:0,y:8}} animate={{opacity:1,y:0}}>{greeting.toUpperCase()}</motion.span>
           <motion.h1 initial={{opacity:0,y:20}} animate={{opacity:1,y:0}} transition={{delay:.1,duration:.6,ease:EASE}}>Hello, <em>{first||"there"}</em></motion.h1>
           <motion.p initial={{opacity:0}} animate={{opacity:1}} transition={{delay:.25}}>{email||"Welcome to your GrosGo space."}</motion.p>
         </div>
@@ -61,7 +59,7 @@ export default function ProfilePage({user,onLogout,onUserChange}){
         <button className="pf-logout" onClick={onLogout}><LogOut size={15}/> Log out</button>
       </aside>
       <motion.section className="pf-panel" key={tab} initial={{opacity:0,y:14}} animate={{opacity:1,y:0}} transition={{duration:.35,ease:EASE}}>
-        <div className="pf-panel-head"><div><span className="eyebrow">YOUR ACCOUNT</span><h2>{tab}</h2></div>{tab==="My Addresses"&&<button className="button button-dark small-button" onClick={()=>setAdding(v=>!v)}>{adding?"Close":<><Plus size={13}/> Add address</>}</button>}</div>
+        <div className="pf-panel-head"><div><h2>{tab}</h2></div>{tab==="My Addresses"&&<button className="button button-dark small-button" onClick={()=>setAdding(v=>!v)}>{adding?"Close":<><Plus size={13}/> Add address</>}</button>}</div>
         {err&&<div className="form-error">{err}</div>}
         {tab==="Overview"&&<div>
           <div className="pf-stats">{stats.map((s,i)=><motion.div key={s.label} className="pf-stat" initial={{opacity:0,y:18}} animate={{opacity:1,y:0}} transition={{delay:.1+i*.08}}><span>{s.icon}</span><b>{s.value}</b><small>{s.label}</small></motion.div>)}</div>

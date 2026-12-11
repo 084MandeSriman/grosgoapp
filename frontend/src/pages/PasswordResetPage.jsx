@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 import { ArrowRight, LockKeyhole, Mail } from "lucide-react";
 import { api } from "../api.js";
 import { pwMissing, pwMessage } from "../utils/password.js";
+import PasswordInput from "../components/ui/PasswordInput.jsx";
 import "../auth.css";
 
 export default function PasswordResetPage({ reset, onReset }) {
@@ -55,10 +56,10 @@ export default function PasswordResetPage({ reset, onReset }) {
             {reset ? (
               <>
                 <label className="al-label">New password
-                  <div className="al-field"><LockKeyhole size={18} /><input type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} required /></div>
+                  <div className="al-field"><LockKeyhole size={18} /><PasswordInput autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} required /></div>
                 </label>
                 <label className="al-label">Confirm new password
-                  <div className="al-field"><LockKeyhole size={18} /><input type="password" autoComplete="new-password" value={confirmation} onChange={(e) => setConfirmation(e.target.value)} required /></div>
+                  <div className="al-field"><LockKeyhole size={18} /><PasswordInput autoComplete="new-password" value={confirmation} onChange={(e) => setConfirmation(e.target.value)} required /></div>
                 </label>
               </>
             ) : (

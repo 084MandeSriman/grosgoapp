@@ -143,7 +143,16 @@ async function bootSequence() {
       const { default: DesktopFrame } = await import("./DesktopFrame.jsx");
       root.render(<DesktopFrame onReady={bootSequence} />);
     } else {
-      if (inFrame) finishBoot();
+      if (inFrame) {
+        finishBoot();
+        html.classList.add("boot-frame-wait");
+        const reveal = (event) => {
+          if (event.origin !== location.origin || event.source !== window.parent || event.data?.type !== "grosgo-reveal") return;
+          html.classList.remove("boot-frame-wait");
+          window.removeEventListener("message", reveal);
+        };
+        window.addEventListener("message", reveal);
+      }
       await startStore();
     }
   } catch (error) {

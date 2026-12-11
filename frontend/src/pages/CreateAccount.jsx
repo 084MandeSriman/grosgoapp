@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { ArrowRight, Check, Eye, EyeOff, LockKeyhole, Mail, Phone, UserRound, X } from "lucide-react";
 import { img, hideBroken } from "../utils/helpers.js";
 import { PW_RULES, pwMissing, pwMessage } from "../utils/password.js";
+import PasswordInput from "../components/ui/PasswordInput.jsx";
 import "../auth.css";
 
 export default function CreateAccount({ onLogin }) {
@@ -40,47 +41,42 @@ export default function CreateAccount({ onLogin }) {
     <div className="al al-signup">
       <div className="al-art">
         <img src={img("photo-1540420773420-3366772f4999", 1000)} alt="" onError={hideBroken} />
-        <div className="al-art-text">
-          <span>A fresh start</span>
-          <h2>Make room for <em>good things.</em></h2>
-        </div>
       </div>
 
       <form className="al-form" onSubmit={submit} noValidate>
         <img className="al-logo al-i" style={i(0)} src="/logo/logo-header.png" alt="GrosGo" draggable="false" />
         <h1 className="al-i" style={i(1)}>Create your account</h1>
-        <p className="al-sub al-i" style={i(2)}>A smoother shop starts here</p>
         {formError && <div key={shake} className="al-formerr">{formError}</div>}
 
-        <label className="al-label al-i" style={i(3)}>Full name
+        <label className="al-label al-i" style={i(2)}>Full name
           <div className={`al-field ${errors.name ? "invalid" : ""}`}><UserRound size={18} />
             <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Your name" autoComplete="name" />
           </div>
           {errors.name && <small className="al-err">{errors.name}</small>}
         </label>
 
-        <label className="al-label al-i" style={i(4)}>Email address
+        <label className="al-label al-i" style={i(3)}>Email address
           <div className={`al-field ${errors.email ? "invalid" : ""}`}><Mail size={18} />
             <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" autoComplete="email" />
           </div>
           {errors.email && <small className="al-err">{errors.email}</small>}
         </label>
 
-        <label className="al-label al-i" style={i(5)}>Mobile number
+        <label className="al-label al-i" style={i(4)}>Mobile number
           <div className={`al-field ${errors.phone ? "invalid" : ""}`}><Phone size={18} />
             <input type="tel" name="phone" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+44 7700 900123" autoComplete="tel" maxLength={40} required aria-invalid={Boolean(errors.phone)} aria-describedby={errors.phone ? "signup-phone-error" : undefined} />
           </div>
           {errors.phone && <small id="signup-phone-error" className="al-err">{errors.phone}</small>}
         </label>
 
-        <label className="al-label al-i" style={i(6)}>Create password
+        <label className="al-label al-i" style={i(5)}>Create password
           <div className={`al-field ${errors.password ? "invalid" : ""}`}><LockKeyhole size={18} />
-            <input type={show ? "text" : "password"} value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Create a strong password" autoComplete="new-password" />
+            <PasswordInput show={show} value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Create a strong password" autoComplete="new-password" />
             <button type="button" onClick={() => setShow((v) => !v)} aria-label={show ? "Hide password" : "Show password"}>{show ? <EyeOff size={17} /> : <Eye size={17} />}</button>
           </div>
         </label>
 
-        <ul className="pw-rules al-i" style={i(7)} aria-live="polite">
+        <ul className="pw-rules al-i" style={i(6)} aria-live="polite">
           {PW_RULES.map((r) => {
             const ok = r.test(password);
             const state = !typing ? "idle" : ok ? "ok" : "bad";
@@ -88,8 +84,8 @@ export default function CreateAccount({ onLogin }) {
           })}
         </ul>
 
-        <button className="al-btn primary al-i" style={i(8)} type="submit" disabled={busy}>{busy ? "Creating…" : "Create account"} <ArrowRight size={17} /></button>
-        <p className="al-signup-signin al-i" style={i(9)}>Already have an account? <Link to="/login">Sign in</Link></p>
+        <button className="al-btn primary al-i" style={i(7)} type="submit" disabled={busy}>{busy ? "Creating…" : "Create account"} <ArrowRight size={17} /></button>
+        <p className="al-signup-signin al-i" style={i(8)}>Already have an account? <Link to="/login">Sign in</Link></p>
       </form>
     </div>
   );

@@ -6,6 +6,7 @@ import "./desktopFrame.css";
    navigation, bottom sheets and the opening logo animation behave exactly as they do on a phone. */
 export default function DesktopFrame({ onReady }) {
   const frame = useRef(null);
+  const opening = useRef(null);
   const src = useMemo(() => {
     const p = new URLSearchParams(location.search); p.delete("view");
     const qs = p.toString();
@@ -15,7 +16,11 @@ export default function DesktopFrame({ onReady }) {
   useEffect(() => {
     const onMsg = (e) => {
       if (e.origin !== location.origin || e.source !== frame.current?.contentWindow) return;
-      if (e.data?.type === "grosgo-ready") { onReady(); return; }
+      if (e.data?.type === "grosgo-ready") {
+        opening.current ??= onReady();
+        opening.current.then(() => frame.current?.contentWindow?.postMessage({ type: "grosgo-reveal" }, location.origin));
+        return;
+      }
       if (e.data?.type !== "grosgo-route") return;
       if (e.data.path !== location.pathname + location.search + location.hash) history.replaceState(null, "", e.data.path);
     };
@@ -30,8 +35,6 @@ export default function DesktopFrame({ onReady }) {
       <div className="df-blob a" /><div className="df-blob b" />
       <div className="df-side">
         <img src="/logo/logo-header.png" alt="GrosGo" />
-        <h1>Freshness,<br />delivered daily.</h1>
-        <p>Premium South Asian groceries — rice, spices, ghee, fresh produce and more, brought to your door.</p>
         <button onClick={wide}>Switch to wide layout</button>
       </div>
       <div className="df-device"><iframe ref={frame} title="GrosGo store" src={src} allow="clipboard-write" /></div>

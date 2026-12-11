@@ -2,10 +2,11 @@ import { useEffect, useId, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowRight, ChevronLeft, ChevronRight, Minus, Plus, Star } from "lucide-react";
 import HomeHero from "../sections/home/HomeHero.jsx";
+import WishlistButton from "../components/ui/WishlistButton.jsx";
 import ProductArt from "../components/ui/ProductArt.jsx";
 import ProductLink from "../components/ui/ProductLink.jsx";
 import { PRODUCTS } from "../data/products.js";
-import { CATEGORIES, DEALS, COMBOS } from "../data/catalog.js";
+import { CATEGORIES, DEALS } from "../data/catalog.js";
 import { hideBroken, money } from "../utils/helpers.js";
 import "./home-products.css";
 
@@ -39,6 +40,7 @@ function ProductTile({ p, qty, add, decrement, onAdd }) {
       <ProductLink id={p.id} aria-label={p.name} className="home-product-photo">
         <ProductArt product={p} />
       </ProductLink>
+      <WishlistButton product={p} />
 
       <div className="home-product-info">
         <span className="home-product-rating" aria-label={`Rated ${p.rating} out of 5`}>
@@ -53,12 +55,12 @@ function ProductTile({ p, qty, add, decrement, onAdd }) {
             <div className="home-product-stepper" role="group" aria-label={`Quantity for ${p.name}`}>
               <button type="button" aria-label="Remove one" onClick={() => decrement(p.id)}><Minus size={14} /></button>
               <output>{qty}</output>
-              <button type="button" aria-label="Add one" onClick={() => add(p.id)}><Plus size={14} /></button>
+              <button type="button" aria-label="Add one" disabled={qty >= Math.min(p.stock, 99)} onClick={() => add(p.id)}><Plus size={14} /></button>
             </div>
           ) : (
-            <button type="button" className="home-product-add" aria-label={`Add ${p.name} to basket`}
+            <button type="button" className="home-product-add" disabled={p.stock <= 0} aria-label={`Add ${p.name} to basket`}
               onClick={() => onAdd(p.id, card.current?.querySelector("img, .art-tile"))}>
-              ADD
+              {p.stock > 0 ? "Add" : "Sold out"}
             </button>
           )}
         </div>
@@ -154,15 +156,11 @@ export default function Home({ cart, add, decrement, authenticated, onAdd, userN
           <div className="flex items-center justify-between gap-2 md:gap-6">
             {/* left: text */}
             <div className="min-w-0 flex-1">
-              <span className="inline-block bg-gradient-to-b from-[#f7d774] to-[#e0a92b] px-4 py-1 text-[11px] font-extrabold tracking-wide text-gg-dark shadow-md [clip-path:polygon(0_0,100%_0,94%_50%,100%_100%,0_100%,6%_50%)] md:text-sm">
-                Great Value
-              </span>
               <h2 className="mt-2 text-[30px] font-extrabold leading-[1.02] tracking-tight text-white md:text-5xl">
                 Deals <span className="text-[#f4c95d]">&amp;</span>
                 <br />
                 <span className="text-[#f4c95d]">Combos</span>
               </h2>
-              <p className="mt-1.5 text-[13px] font-medium text-white/85 md:text-base">Shop smart. Save more.</p>
 
               <div className="mt-3.5 flex items-center gap-2">
                 <Link to="/deals"
@@ -178,15 +176,12 @@ export default function Home({ cart, add, decrement, authenticated, onAdd, userN
               </div>
             </div>
 
-            {/* right: gold ring + photo + Best Price badge */}
+            {/* right: gold ring + photo */}
             <div className="relative shrink-0">
               <span className="absolute -inset-2 rounded-full bg-[#f4c95d]/15 blur-md" />
               <span className="relative grid size-[124px] place-items-center overflow-hidden rounded-full bg-gg-cream text-6xl shadow-xl ring-[3px] ring-[#f4c95d] md:size-52 md:text-8xl">
                 🧺
                 {DEALS[0]?.image && <img src={DEALS[0].image} alt="" loading="lazy" onError={hideBroken} className="absolute inset-0 h-full w-full object-cover" />}
-              </span>
-              <span className="absolute -bottom-1 -right-2 grid size-[56px] rotate-6 place-items-center rounded-full bg-gradient-to-br from-[#f7d774] to-[#e0a92b] text-center text-[10px] font-extrabold leading-[1.05] text-gg-dark shadow-lg ring-2 ring-[#fff3c4]/70 md:-right-3 md:size-20 md:text-sm">
-                Best<br />Price
               </span>
             </div>
           </div>

@@ -1,7 +1,8 @@
-import { useEffect, useRef } from "react";
-import { ArrowLeft, ArrowRight, Minus, Plus, ShoppingBag, Star } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { ArrowLeft, ArrowRight, Minus, Plus, ShoppingBag } from "lucide-react";
 import { Link, useLocation, useParams } from "react-router-dom";
 import NotFound from "../components/ui/NotFound.jsx";
+import WishlistButton from "../components/ui/WishlistButton.jsx";
 import ProductArt from "../components/ui/ProductArt.jsx";
 import ProductCard from "../components/ui/ProductCard.jsx";
 import { CATEGORIES } from "../data/catalog.js";
@@ -25,6 +26,7 @@ export default function ProductPage({ cart, add, decrement, onAdd }) {
   const { id } = useParams();
   const { state } = useLocation();
   const image = useRef(null);
+  const [selectedQuantity, setSelectedQuantity] = useState(1);
   const product = PRODUCTS.find((item) => String(item.id) === id);
 
   useEffect(() => {
@@ -44,6 +46,8 @@ export default function ProductPage({ cart, add, decrement, onAdd }) {
   const hasReturn = typeof from === "string" && from.startsWith("/") && !from.startsWith("//") && !isProductPath(from.split("?")[0]);
   const quantity = cart[product.id] || 0;
   const limit = Math.min(product.stock, 99);
+  const remaining = Math.max(0, limit - quantity);
+  const units = Math.min(selectedQuantity, remaining);
   const related = PRODUCTS.filter((item) => item.categoryId === product.categoryId && item.id !== product.id).slice(0, 4);
   const description = product.desc || CATEGORY_DESCRIPTION[product.category];
 
@@ -54,48 +58,37 @@ export default function ProductPage({ cart, add, decrement, onAdd }) {
       </Link>
 
       <article className="product-page-main" aria-labelledby="product-title">
-        <div className="product-page-heading">
-          <Link className="product-page-category" to={categoryPath}>
-            <span aria-hidden="true">{category?.icon}</span> {product.category}
-          </Link>
-          <h1 id="product-title">{product.name}</h1>
-          {product.tag && <span className="product-page-tag">{product.tag}</span>}
-        </div>
-
         <div className="product-page-art" ref={image}>
           <ProductArt product={product} />
+          <WishlistButton product={product} />
         </div>
 
         <div className="product-page-details">
+          <Link className="product-page-category" to={categoryPath}>{product.category}</Link>
+          <h1 id="product-title">{product.name}</h1>
           <div className="product-page-price-row">
             <div><strong>{money(product.price)}</strong>{product.unit && <small> / {product.unit}</small>}</div>
-            <span className="product-page-rating" aria-label={`Rated ${product.rating} out of 5`}>
-              <Star size={15} fill="currentColor" aria-hidden="true" /> {product.rating}
-            </span>
           </div>
           {description && <p className="product-page-description">{description}</p>}
           <div className="product-page-purchase">
-            <p className="product-page-stock" data-available={limit > 0}>
-              {limit > 0 ? "In stock" : "Out of stock"}
-            </p>
+            {remaining > 0 && <span className="product-page-quantity-label">Quantity</span>}
             <div className="product-page-actions">
-              {quantity > 0 ? (
-                <>
-                  <div className="product-page-stepper" role="group" aria-label="Basket quantity">
-                    <button type="button" onClick={() => decrement(product.id)} aria-label="Decrease quantity"><Minus size={17} /></button>
-                    <output aria-label="Quantity in basket">{quantity}</output>
-                    <button type="button" onClick={() => add(product.id)} disabled={quantity >= limit} aria-label="Increase quantity"><Plus size={17} /></button>
-                  </div>
-                  <Link className="button button-dark product-page-buy" to="/cart">View basket <ArrowRight size={17} /></Link>
-                </>
-              ) : (
-                <button className="button button-dark product-page-buy" type="button" disabled={limit <= 0}
-                  onClick={() => onAdd(product.id, image.current?.querySelector("img, .art-tile"))}>
-                  <ShoppingBag size={18} /> Add to basket
-                </button>
+              {remaining > 0 && (
+                <div className="product-page-stepper" role="group" aria-label="Quantity to add">
+                  <button type="button" onClick={() => setSelectedQuantity(units - 1)} disabled={units <= 1} aria-label="Decrease quantity"><Minus size={17} /></button>
+                  <output aria-label="Quantity to add">{units}</output>
+                  <button type="button" onClick={() => setSelectedQuantity(units + 1)} disabled={units >= remaining} aria-label="Increase quantity"><Plus size={17} /></button>
+                </div>
               )}
+              <button className="button button-dark product-page-buy" type="button" disabled={remaining <= 0}
+                onClick={() => {
+                  onAdd(product.id, image.current?.querySelector("img, .art-tile"), units);
+                  setSelectedQuantity(1);
+                }}>
+                <ShoppingBag size={18} /> {limit <= 0 ? "Out of stock" : remaining <= 0 ? "Cart limit reached" : "Add to cart"}
+              </button>
             </div>
-            {quantity > 0 && <p className="product-page-line-total">{quantity} in basket · {money(quantity * product.price)}</p>}
+            {quantity > 0 && <Link className="product-page-line-total" to="/cart">{quantity} in cart <ArrowRight size={14} /></Link>}
           </div>
         </div>
       </article>
