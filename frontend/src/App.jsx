@@ -13,7 +13,6 @@ import ScrollTop from "./components/layout/ScrollTop.jsx";
 import ScrollProgress from "./components/ui/ScrollProgress.jsx";
 import { PRODUCTS } from "./data/products.js";
 import { usePersistentCart } from "./hooks/usePersistentCart.js";
-import AboutPage from "./pages/AboutPage.jsx";
 import CartPage from "./pages/CartPage.jsx";
 import CategoriesPage from "./pages/CategoriesPage.jsx";
 import CategoryPage from "./pages/CategoryPage.jsx";
@@ -40,7 +39,6 @@ import { api, getToken, setToken } from "./api.js";
 function App(){
  const location=useLocation();const navigate=useNavigate();const {cart,add,decrement,remove,replace,count,subtotal}=usePersistentCart();
  const [user,setUser]=useState(()=>{try{return JSON.parse(localStorage.getItem("grosgo-user")||"null")}catch{return null}});
- const [searchValue,setSearchValue]=useState("");const [searchOpen,setSearchOpen]=useState(false);
  const [scrolled,setScrolled]=useState(false);const [showTop,setShowTop]=useState(false);
  useEffect(()=>{const on=()=>{setScrolled(window.scrollY>20);setShowTop(window.scrollY>500)};on();window.addEventListener("scroll",on,{passive:true});return()=>window.removeEventListener("scroll",on)},[]);
  const [toast,setToast]=useState("");const toastTimer=useRef(null);
@@ -48,7 +46,6 @@ function App(){
  const addFx=(id,source,quantity = 1)=>{add(id,quantity);flyToCart(source)}; const addBundle=(items,source,name,anchor)=>{items.forEach(([id,q])=>{for(let i=0;i<q;i++)add(id)});showToast(`${name} added to your basket`);flyToCart(source,anchor)};
  const hideBarOn=["/cart","/checkout","/payment","/success","/tracking","/login","/create-account"];
  useEffect(()=>{localStorage.setItem("grosgo-user",JSON.stringify(user))},[user]);
- useEffect(()=>{const close=()=>setSearchOpen(false);document.addEventListener("click",close);return()=>document.removeEventListener("click",close)},[]);
  const login=async(identifier,password)=>{const d=await api("/auth/login",{method:"POST",body:{identifier,password}});setToken(d.token);setUser(d.user)};
  const register=async(name,email,phone,password)=>{const d=await api("/auth/register",{method:"POST",body:{name,email,phone,password}});setToken(d.token);setUser(d.user)};
  const clearSession=()=>{setToken(null);setUser(null);localStorage.removeItem("grosgo-user")};
@@ -63,14 +60,14 @@ function App(){
    return <div className="app-shell auth-gate"><PasswordResetPage key={location.pathname} reset={location.pathname === "/reset-password"} onReset={clearSession}/></div>;
  }
  if(!user)return <div className="app-shell auth-gate"><Routes location={location}><Route path="/create-account" element={<CreateAccount onLogin={register}/>}/><Route path="*" element={<LoginPage onLogin={login}/>}/></Routes></div>;
- return <WishlistProvider key={user.id} userId={user.id}><div className={`app-shell ${scrolled?"is-scrolled":""}`} onClick={e=>{if(!e.target.closest(".search-box"))setSearchOpen(false)}}>
+ return <WishlistProvider key={user.id} userId={user.id}><div className={`app-shell ${scrolled?"is-scrolled":""}`}>
   <ScrollTop/>
   {location.pathname !== "/" && <ScrollProgress/>}
   <RouteProgress/>
   <CategorySheet cart={cart} add={add} decrement={decrement} onAdd={addFx}/>
-  <Header cartCount={count} authenticated={!!user} onLogout={logout} searchValue={searchValue} setSearchValue={setSearchValue} searchOpen={searchOpen} setSearchOpen={setSearchOpen}/>
+  <Header cartCount={count} authenticated={!!user} onLogout={logout}/>
   <PageFrame><Routes location={location} key={location.pathname}>
-    <Route path="/" element={<Home cart={cart} add={add} decrement={decrement} authenticated={true} onAdd={addFx} userName={user?.name}/>}/>    <Route path="/best-sellers" element={<ProductListing cart={cart} add={add} decrement={decrement} onAdd={addFx}/>}/>
+    <Route path="/" element={<Home cart={cart} add={add} decrement={decrement} authenticated={true} onAdd={addFx} userName={user?.name}/>}/>    <Route path="/best-sellers" element={<ProductListing key={location.search} cart={cart} add={add} decrement={decrement} onAdd={addFx}/>}/>
     <Route path="/wishlist" element={<WishlistPage cart={cart} add={add} decrement={decrement} onAdd={addFx}/>}/>
     <Route path="/categories" element={<CategoriesPage/>}/>
     <Route path="/categories/:slug" element={<CategoryPage cart={cart} add={add} decrement={decrement} onAdd={addFx}/>}/>
@@ -79,7 +76,6 @@ function App(){
     <Route path="/deals/:slug" element={<DealPage cart={cart} add={add} decrement={decrement} onAdd={addFx}/>}/>
     <Route path="/combos" element={<CombosPage/>}/>
     <Route path="/combos/:slug" element={<ComboPage cart={cart} add={add} decrement={decrement} onAdd={addFx} onBundle={addBundle}/>}/>
-    <Route path="/about" element={<AboutPage/>}/>
     <Route path="/login" element={<Navigate to="/" replace/>}/>
     <Route path="/create-account" element={<Navigate to="/" replace/>}/>
     <Route path="/cart" element={<CartPage cart={cart} add={add} decrement={decrement} remove={remove} subtotal={subtotal}/>}/>
