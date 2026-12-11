@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
-import { CircleUserRound, Gift, Home, Info, LayoutGrid, LogOut, Search, ShoppingBag, Star, Tag, UserRound, X } from "lucide-react";import { PRODUCTS } from "../../data/products.js";
+import { CircleUserRound, Gift, Heart, Home, Info, LayoutGrid, LogOut, Search, ShoppingBag, Star, Tag, UserRound, X } from "lucide-react";import { PRODUCTS } from "../../data/products.js";
 import { NAV } from "../../data/site.js";
 import { money } from "../../utils/helpers.js";
 import "../../header.css";
@@ -23,6 +23,7 @@ export default function Header({cartCount,authenticated,onLogout,searchValue,set
       </div>
       <div className="header-actions">
         {!authenticated?<button className="sign-in" onClick={()=>navigate("/login")}><UserRound size={17}/> <span>Sign in</span></button>:<button className="icon-button profile-shortcut" aria-label="Profile" onClick={()=>navigate("/profile")}><CircleUserRound/></button>}
+        <Link className="icon-button wishlist-shortcut" aria-label="Wishlist" to="/wishlist"><Heart /></Link>
         <button className="icon-button cart-shortcut" aria-label="Shopping cart" onClick={()=>navigate("/cart")}><ShoppingBag/><AnimatePresence>{cartCount>0&&<motion.span className="cart-count" key={cartCount} initial={{opacity:0,y:5,scale:.7}} animate={{opacity:1,y:0,scale:1}} exit={{opacity:0,y:-3,scale:.7}}>{cartCount}</motion.span>}</AnimatePresence></button>
       </div>
     </div>
@@ -33,6 +34,7 @@ export default function Header({cartCount,authenticated,onLogout,searchValue,set
         <button className={`nav-drawer-close ${mobileOpen?"is-open":""}`} aria-label="Close menu" onClick={()=>setMobileOpen(false)}><span className="burger" aria-hidden="true"><i/><i/><i/></span></button>
       </div>
       <div className="wrap nav-inner">{NAV.map((n,ix)=><NavLink style={{"--i":ix}} key={n.to} to={n.to} end={n.to==="/"} onClick={()=>setMobileOpen(false)} className={({isActive})=>`nav-link ${isActive?"active":""}`}><span className="nav-emoji"><NavIcon label={n.label}/></span><span>{n.label}</span></NavLink>)}</div>      <div className="nav-drawer-foot">
+        <Link to="/wishlist" className="button button-cream full-button" onClick={()=>setMobileOpen(false)}><Heart size={16}/> Wishlist</Link>
         {authenticated
           ?<><button className="button button-cream full-button" onClick={()=>{setMobileOpen(false);navigate("/profile")}}><CircleUserRound size={16}/> My account</button><button className="nav-logout" onClick={()=>{setMobileOpen(false);onLogout&&onLogout()}}><LogOut size={15}/> Log out</button></>
           :<button className="button button-dark full-button" onClick={()=>{setMobileOpen(false);navigate("/login")}}><UserRound size={16}/> Sign in</button>}

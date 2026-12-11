@@ -3,6 +3,7 @@ import { Link, useLocation } from "react-router-dom";
 import { motion } from "motion/react";
 import { ArrowRight, Minus, Plus } from "lucide-react";
 import BottomSheet from "./BottomSheet.jsx";
+import WishlistButton from "./WishlistButton.jsx";
 import ProductArt from "./ProductArt.jsx";
 import ProductLink from "./ProductLink.jsx";
 import { CATEGORIES } from "../../data/catalog.js";
@@ -33,7 +34,7 @@ export default function CategorySheet({ cart = {}, add, decrement, onAdd }) {
       open={open}
       onClose={() => setOpen(false)}
       title={cat ? cat.title : ""}
-      subtitle={cat ? `${items.length} products · Free delivery over £35` : ""}
+      subtitle={cat ? `${items.length} products` : ""}
       icon={cat?.icon}
       maxHeight="82dvh"
       footer={cat && <Link to={`/categories/${cat.slug}`} className="button button-dark full-button sh-all">See all in {cat.title} <ArrowRight size={16} /></Link>}
@@ -43,7 +44,7 @@ export default function CategorySheet({ cart = {}, add, decrement, onAdd }) {
           const q = cart[p.id] || 0;
           return (
             <motion.div key={p.id} className="sh-row" initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.12 + Math.min(i, 7) * 0.035, duration: 0.4, ease: [0.22, 1, 0.36, 1] }}>
-              <ProductLink id={p.id} className="sh-thumb" aria-label={p.name}><ProductArt product={p} /></ProductLink>
+              <div className="wishlist-thumbnail"><ProductLink id={p.id} className="sh-thumb" aria-label={p.name}><ProductArt product={p} /></ProductLink><WishlistButton product={p} /></div>
               <div className="sh-info"><b><ProductLink id={p.id}>{p.name}</ProductLink></b><small>{p.unit}</small></div>
               <div className="sh-price">{money(p.price)}</div>
               {q > 0 ? (

@@ -6,7 +6,7 @@ export function readCart(){ try{return JSON.parse(localStorage.getItem("grosgo-c
 export function usePersistentCart(){
   const [cart,setCart]=useState(readCart);
   useEffect(()=>localStorage.setItem("grosgo-cart",JSON.stringify(cart)),[cart]);
-  const add=(id)=>setCart(c=>({...c,[id]:(c[id]||0)+1}));
+  const add=(id, quantity = 1)=>setCart(c=>({...c,[id]:(c[id]||0)+quantity}));
   const decrement=(id)=>setCart(c=>{const n={...c}; if((n[id]||0)<=1)delete n[id];else n[id]-=1;return n});
   const remove=(id)=>setCart(c=>{const n={...c};delete n[id];return n});
   const replace=(items)=>setCart(items||{});

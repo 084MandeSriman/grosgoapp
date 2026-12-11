@@ -8,11 +8,11 @@ import "../../hero.css";
    Best photo: wide, main subject (basket of vegetables) on the RIGHT side. */
 const SLIDES = [
   { title: ["Freshness", "at Your Doorstep"], sub: ["Premium quality groceries", "for a healthier life"], cta: "Shop now", to: "/categories",
-    photo: "photo-1488459716781-31db52582fe9", emoji: "🧺", sticker: ["Good Food", "Good Mood"] },
+    photo: "photo-1488459716781-31db52582fe9", emoji: "🧺" },
   { title: ["Spices that feel", "like home"], sub: ["Authentic South Asian flavours,", "delivered fresh"], cta: "Explore spices", to: "/categories",
-    photo: "photo-1596040033229-a9821ebd058d", emoji: "🌶️", sticker: ["Made with", "Love"] },
+    photo: "photo-1596040033229-a9821ebd058d", emoji: "🌶️" },
   { title: ["Great value,", "every day"], sub: ["Daily deals and combos —", "save more, shop together"], cta: "Today's deals", to: "/deals",
-    photo: "photo-1542838132-92c53300491e", emoji: "🛒", sticker: ["Great", "Savings"] },
+    photo: "photo-1542838132-92c53300491e", emoji: "🛒" },
 ];
 
 const PERKS = [
@@ -58,7 +58,6 @@ export default function HomeHero() {
               <button className="hv-btn" onClick={() => navigate(s.to)}>{s.cta} <ArrowRight size={17} /></button>
             </div>
 
-            <div className="hv-sticker"><span>{s.sticker[0]}</span><span>{s.sticker[1]}</span></div>
           </div>
         ))}
 
