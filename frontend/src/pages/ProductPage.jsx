@@ -101,7 +101,7 @@ export default function ProductPage({ cart, add, decrement, onAdd }) {
           </div>
           <div className="compact-product-grid">
             {related.map((item) => (
-              <ProductTile key={item.id} p={item} qty={cart[item.id] || 0} onAdd={onAdd} decrement={decrement} add={add} />
+              <ProductTile key={item.id} p={item} qty={cart[item.id] || 0} onAdd={onAdd} decrement={decrement} add={add} compact />
             ))}
           </div>
         </section>

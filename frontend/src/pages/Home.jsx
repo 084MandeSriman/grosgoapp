@@ -7,7 +7,7 @@ import { PRODUCTS, bestSellerProducts, onePoundProducts, sortByPopularity } from
 import { CATEGORIES } from "../data/catalog.js";
 import { hideBroken } from "../utils/helpers.js";
 
-function SectionTitle({ title, to }) {
+function SectionTitle({ title, to, linkLabel = `See all ${title}` }) {
   return (
     <div className="mb-2 flex items-center justify-between gap-3 px-6 md:mb-3 md:px-0">
       <h2 className="flex items-center gap-2 text-[19px] font-extrabold leading-tight tracking-tight text-gg-ink md:text-[26px]">
@@ -16,7 +16,7 @@ function SectionTitle({ title, to }) {
       {to && (
         <Link
           to={to}
-          aria-label={`See all ${title}`}
+          aria-label={linkLabel}
           className="group inline-flex h-8 shrink-0 items-center gap-2 text-[13px] font-extrabold tracking-wide text-gg-green transition duration-200 active:scale-95 md:h-9 md:text-sm"
         >
           See all
@@ -82,9 +82,9 @@ export default function Home({ cart, add, decrement, authenticated, onAdd, userN
     <div className="mx-auto max-w-[1240px] pb-4 md:px-6 md:pb-10">
       {/* category circles */}
       <section className="mt-3 md:mt-6">
-        <SectionTitle title="Shop by category" />
+        <SectionTitle title="Shop by category" to="/categories" linkLabel="See all categories" />
         <div className="grid grid-cols-4 gap-x-3 gap-y-3.5 px-6 md:grid-cols-8 md:gap-y-5 md:px-0">
-          {CATEGORIES.slice(0, 7).map((c) => (
+          {CATEGORIES.slice(0, 8).map((c) => (
             <Link key={c.slug} to={`/categories/${c.slug}`} className="group flex flex-col items-center gap-1.5 text-center active:scale-95">
               <span className="relative grid size-[68px] place-items-center overflow-hidden rounded-full bg-gg-cream text-2xl shadow-md ring-[3px] ring-gg-paper md:size-24 md:text-4xl">
                 {c.icon}
@@ -93,12 +93,6 @@ export default function Home({ cart, add, decrement, authenticated, onAdd, userN
               <span className="line-clamp-2 text-[11px] font-bold leading-tight text-gg-ink md:text-[13px]">{c.title}</span>
             </Link>
           ))}
-          <Link to="/categories" aria-label="See all categories" className="group flex flex-col items-center gap-1.5 text-center active:scale-95">
-            <span className="grid size-[68px] place-items-center rounded-full bg-gradient-to-br from-gg-green to-gg-dark text-gg-paper shadow-lg shadow-gg-green/30 ring-[3px] ring-gg-paper transition duration-200 group-hover:shadow-xl md:size-24">
-              <ArrowRight size={26} strokeWidth={2.75} className="transition duration-200 group-hover:translate-x-1 group-active:translate-x-1" />
-            </span>
-            <span className="rounded-full bg-gg-green/10 px-2.5 py-0.5 text-[11px] font-extrabold leading-tight tracking-wide text-gg-green md:text-[13px]">See all</span>
-          </Link>
         </div>
       </section>
 

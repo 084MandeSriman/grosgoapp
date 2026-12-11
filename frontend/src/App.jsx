@@ -77,7 +77,7 @@ function App(){
     <Route path="/create-account" element={<Navigate to="/" replace/>}/>
     <Route path="/cart" element={<CartPage cart={cart} add={add} decrement={decrement} remove={remove} subtotal={subtotal}/>}/>
     <Route path="/checkout" element={<CheckoutPage subtotal={subtotal} cart={cart}/>}/>
-    <Route path="/payment" element={<PaymentPage cart={cart} subtotal={subtotal} clearCart={()=>{Object.keys(cart).forEach(k=>remove(Number(k)))}} onLogin={login}/>}/>
+    <Route path="/payment" element={<PaymentPage cart={cart} subtotal={subtotal}/>}/>
     <Route path="/success" element={<SuccessPage/>}/>
     <Route path="/tracking" element={<TrackingPage/>}/>
     <Route path="/profile" element={<ProfilePage user={user} onLogout={logout} onUserChange={setUser}/>}/>

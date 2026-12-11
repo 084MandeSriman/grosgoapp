@@ -358,13 +358,13 @@ body.hdr-hide .site-header:not(.menu-open) { top: 0 !important; }
   .site-header .header-actions .icon-button { width: 40px; height: 40px; }
   .site-header .header-actions .icon-button svg { width: 19px; height: 19px; stroke-width: 2.2; }
   /* profile button: stronger and clearer */
-  .site-header .header-actions .icon-button:not(.cart-shortcut) {
+  .site-header .header-actions .profile-shortcut {
     background: rgba(65, 98, 54, .14);
     border: 2px solid #416236;
     color: #2c4525;
     box-shadow: 0 8px 16px -8px rgba(44, 69, 37, .55);
   }
-  .site-header .header-actions .icon-button:not(.cart-shortcut):active { background: #416236; color: #fff8e6; }
+  .site-header .header-actions .profile-shortcut:active { background: #416236; color: #fff8e6; }
 }
 /* CHANGE 6: free-delivery bar at top of cart */
 .cart-items { display: flex; flex-direction: column; }

@@ -4,14 +4,30 @@ import { Link, NavLink, useNavigate } from "react-router-dom";
 import { CircleUserRound, Gift, Heart, Home, LayoutGrid, LogOut, Search, ShoppingBag, Star, Tag, UserRound, X } from "lucide-react";
 import { PRODUCTS } from "../../data/products.js";
 import { NAV } from "../../data/site.js";
+import { useWishlist } from "../../hooks/useWishlist.jsx";
 import ProductArt from "../ui/ProductArt.jsx";
 import ProductLink from "../ui/ProductLink.jsx";
 import "../../header.css";
 
 const NAV_ICONS={"HOME":Home,"ALL PRODUCTS":Star,"CATEGORIES":LayoutGrid,"DEALS":Tag,"COMBOS":Gift};
 const NavIcon=({label})=>{const I=NAV_ICONS[label];return I?<I size={17}/>:null};
+
+function HeaderCount({ count }) {
+  return (
+    <AnimatePresence>
+      {count > 0 && (
+        <motion.span className="cart-count" key={count} aria-hidden="true"
+          initial={{ opacity: 0, y: 5, scale: .7 }} animate={{ opacity: 1, y: 0, scale: 1 }}
+          exit={{ opacity: 0, y: -3, scale: .7 }}>{count}</motion.span>
+      )}
+    </AnimatePresence>
+  );
+}
+
 export default function Header({cartCount,authenticated,onLogout}){
   const navigate = useNavigate();
+  const { ids } = useWishlist();
+  const wishlistCount = PRODUCTS.filter((product) => ids.includes(product.id)).length;
   const searchInput = useRef(null);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [searchValue, setSearchValue] = useState("");
@@ -80,8 +96,16 @@ export default function Header({cartCount,authenticated,onLogout}){
       </form>
       <div className="header-actions">
         {!authenticated?<button className="sign-in" onClick={()=>navigate("/login")}><UserRound size={17}/> <span>Sign in</span></button>:<button className="icon-button profile-shortcut" aria-label="Profile" onClick={()=>navigate("/profile")}><CircleUserRound/></button>}
-        <Link className="icon-button wishlist-shortcut" aria-label="Wishlist" to="/wishlist"><Heart /></Link>
-        <button className="icon-button cart-shortcut" aria-label="Shopping cart" onClick={()=>navigate("/cart")}><ShoppingBag/><AnimatePresence>{cartCount>0&&<motion.span className="cart-count" key={cartCount} initial={{opacity:0,y:5,scale:.7}} animate={{opacity:1,y:0,scale:1}} exit={{opacity:0,y:-3,scale:.7}}>{cartCount}</motion.span>}</AnimatePresence></button>
+        <Link className="icon-button wishlist-shortcut" data-filled={wishlistCount > 0}
+          aria-label={`Wishlist, ${wishlistCount} saved`} to="/wishlist">
+          <Heart fill={wishlistCount > 0 ? "currentColor" : "none"} aria-hidden="true" />
+          <HeaderCount count={wishlistCount} />
+        </Link>
+        <button type="button" className="icon-button cart-shortcut" data-filled={cartCount > 0}
+          aria-label={`Shopping cart, ${cartCount} items`} onClick={() => navigate("/cart")}>
+          <ShoppingBag fill={cartCount > 0 ? "currentColor" : "none"} aria-hidden="true" />
+          <HeaderCount count={cartCount} />
+        </button>
       </div>
     </div>
     <div className={`nav-backdrop ${mobileOpen?"show":""}`} onClick={()=>setMobileOpen(false)}/>

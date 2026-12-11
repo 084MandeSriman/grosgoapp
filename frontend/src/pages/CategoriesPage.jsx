@@ -8,7 +8,7 @@ export default function CategoriesPage() {
       <div className="cats-bento">
         {CATEGORIES.map((category, index) => (
           <CatTile key={category.slug} c={category} i={index}
-            items={PRODUCTS.filter((product) => product.category === category.match)} />
+            count={PRODUCTS.filter((product) => product.category === category.match).length} />
         ))}
       </div>
     </div>

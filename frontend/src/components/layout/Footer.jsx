@@ -20,6 +20,29 @@ const FOOTER_CATEGORIES = ["rice", "millets", "oil-and-ghee", "spices", "flours"
 
 export default function Footer() {
   const categories = FOOTER_CATEGORIES.map((slug) => CATEGORIES.find((category) => category.slug === slug)).filter(Boolean);
+  const groups = (
+    <>
+      <nav className="footer-group" aria-label="Shop">
+        <h2>Shop</h2>
+        <Link to="/all-products">All products</Link>
+        <Link to="/categories">Categories</Link>
+        <Link to="/deals">Deals & offers</Link>
+        <Link to="/combos">Combos & bags</Link>
+      </nav>
+      {categories.length > 0 && (
+        <nav className="footer-group" aria-label="Categories">
+          <h2>Categories</h2>
+          {categories.map(({ slug, title }) => <Link to={`/categories/${slug}`} key={slug}>{title}</Link>)}
+        </nav>
+      )}
+      <nav className="footer-group footer-support" aria-label="Help & support">
+        <h2>Help & support</h2>
+        <Link to="/profile">My account</Link>
+        <Link to="/tracking">Track your order</Link>
+        <a href="mailto:hello@grosgo.co.uk">hello@grosgo.co.uk</a>
+      </nav>
+    </>
+  );
   return (
     <footer className="footer store-footer">
       <StayUpdated />
@@ -27,25 +50,11 @@ export default function Footer() {
         <Link to="/" className="footer-home brand-logo-card" aria-label="GrosGo home">
           <img className="brand-logo" src="/logo/logo-full.png" alt="GrosGo — Freshness Delivered Daily" draggable="false" />
         </Link>
-        <nav className="footer-group" aria-labelledby="footer-shop">
-          <h2 id="footer-shop">Shop</h2>
-          <Link to="/all-products">All products</Link>
-          <Link to="/categories">Categories</Link>
-          <Link to="/deals">Deals & offers</Link>
-          <Link to="/combos">Combos & bags</Link>
-        </nav>
-        {categories.length > 0 && (
-          <nav className="footer-group" aria-labelledby="footer-categories">
-            <h2 id="footer-categories">Categories</h2>
-            {categories.map(({ slug, title }) => <Link to={`/categories/${slug}`} key={slug}>{title}</Link>)}
-          </nav>
-        )}
-        <nav className="footer-group footer-support" aria-labelledby="footer-support">
-          <h2 id="footer-support">Help & support</h2>
-          <Link to="/profile">My account</Link>
-          <Link to="/tracking">Track your order</Link>
-          <a href="mailto:hello@grosgo.co.uk">hello@grosgo.co.uk</a>
-        </nav>
+        <div className="footer-desktop-groups">{groups}</div>
+        <details className="footer-mobile-links">
+          <summary>Shop &amp; support</summary>
+          <div className="footer-mobile-groups">{groups}</div>
+        </details>
       </div>
       <div className="wrap footer-bottom">
         <span>© 2026 GrosGo. All rights reserved.</span>

@@ -42,7 +42,7 @@ button, .bn-item, .qa-card, .product-card, .hv-btn { -webkit-user-select: none; 
 @media (min-width: 761px) { .pf-logout:hover { background: #d75108; color: #fff8e6; } }
 /* STEP 3: cart */
 .cart-thumb { position: relative; width: 84px; height: 84px; flex: none; border-radius: 18px; overflow: hidden; background: #f4ead0; }
-.cart-thumb img { width: 100%; height: 100%; object-fit: cover; }
+.cart-thumb img { width: 100%; height: 100%; object-fit: contain; }
 .cart-thumb .art-emoji { font-size: 40px; }
 .cart-thumb .art-tile:before { width: 50px; height: 50px; }
 

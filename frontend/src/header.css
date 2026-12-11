@@ -22,9 +22,15 @@
 .site-header .header-actions .icon-button:active { transform: scale(.94); }
 @media (min-width: 761px) { .site-header .header-actions .icon-button { width: 48px; height: 48px; } }
 
-/* cart is the main action: solid green, orange count */
-.site-header .header-actions .cart-shortcut { background: #416236; border-color: #416236; color: #fff8e6; box-shadow: 0 12px 22px -8px rgba(44, 69, 37, .6); }
-.site-header .header-actions .cart-shortcut:hover { background: #2c4525; border-color: #2c4525; }
+.site-header .header-actions .icon-button[data-filled="true"] {
+  --shortcut-background: #416236;
+  background: var(--shortcut-background);
+  border-color: var(--shortcut-background);
+  color: #fff8e6;
+}
+.site-header .header-actions .icon-button[data-filled="true"]:hover { --shortcut-background: #2c4525; }
+.site-header .header-actions .icon-button[data-filled="false"]:hover { background: #f5efd9; color: #416236; }
+.site-header .cart-shortcut[data-filled="true"] svg path:not(:first-child) { stroke: var(--shortcut-background); }
 .site-header .cart-count { background: #d75108; color: #fff8e6; border: 2px solid #fff8e6; box-shadow: 0 4px 10px -2px rgba(215, 81, 8, .6); font-weight: 800; }
 
 /* burger lines match the green */
