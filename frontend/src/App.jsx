@@ -25,6 +25,7 @@ import DealPage from "./pages/DealPage.jsx";
 import DealsPage from "./pages/DealsPage.jsx";
 import Home from "./pages/Home.jsx";
 import LoginPage from "./pages/LoginPage.jsx";
+import PasswordResetPage from "./pages/PasswordResetPage.jsx";
 import PaymentPage from "./pages/PaymentPage.jsx";
 import ProductListing from "./pages/ProductListing.jsx";
 import ProductPage from "./pages/ProductPage.jsx";
@@ -46,8 +47,8 @@ function App(){
  const hideBarOn=["/cart","/checkout","/payment","/success","/tracking","/login","/create-account"];
  useEffect(()=>{localStorage.setItem("grosgo-user",JSON.stringify(user))},[user]);
  useEffect(()=>{const close=()=>setSearchOpen(false);document.addEventListener("click",close);return()=>document.removeEventListener("click",close)},[]);
- const login=async(email,password)=>{const d=await api("/auth/login",{method:"POST",body:{email,password}});setToken(d.token);setUser(d.user)};
- const register=async(name,email,password)=>{const d=await api("/auth/register",{method:"POST",body:{name,email,password}});setToken(d.token);setUser(d.user)};
+ const login=async(identifier,password)=>{const d=await api("/auth/login",{method:"POST",body:{identifier,password}});setToken(d.token);setUser(d.user)};
+ const register=async(name,email,phone,password)=>{const d=await api("/auth/register",{method:"POST",body:{name,email,phone,password}});setToken(d.token);setUser(d.user)};
  const clearSession=()=>{setToken(null);setUser(null);localStorage.removeItem("grosgo-user")};
  const logout=()=>{api("/auth/logout",{method:"POST"}).catch(()=>{});clearSession();navigate("/")};
  /* keep the session honest: validate the saved token on start, drop old demo sessions, react to expiry */
@@ -56,10 +57,13 @@ function App(){
  const cartReady=useRef(false);
  useEffect(()=>{if(!user?.id){cartReady.current=false;return}let live=true;api("/cart").then(d=>{if(!live)return;const m={...d.items};Object.entries(cart).forEach(([id,q])=>{m[id]=Math.max(m[id]||0,q)});replace(m);cartReady.current=true}).catch(()=>{cartReady.current=true});return()=>{live=false}},[user?.id]);
  useEffect(()=>{if(!user?.id||!cartReady.current)return;const t=setTimeout(()=>{api("/cart",{method:"PUT",body:{items:cart}}).catch(()=>{})},600);return()=>clearTimeout(t)},[cart,user?.id]);
- const protectedPaths=["/checkout","/payment","/success","/tracking","/profile"]; if(!user)return <div className="app-shell auth-gate"><Routes location={location}><Route path="/create-account" element={<CreateAccount onLogin={register}/>}/><Route path="*" element={<LoginPage onLogin={login}/>}/></Routes></div>;
+ if (location.pathname === "/forgot-password" || location.pathname === "/reset-password") {
+   return <div className="app-shell auth-gate"><PasswordResetPage key={location.pathname} reset={location.pathname === "/reset-password"} onReset={clearSession}/></div>;
+ }
+ if(!user)return <div className="app-shell auth-gate"><Routes location={location}><Route path="/create-account" element={<CreateAccount onLogin={register}/>}/><Route path="*" element={<LoginPage onLogin={login}/>}/></Routes></div>;
  return <div className={`app-shell ${scrolled?"is-scrolled":""}`} onClick={e=>{if(!e.target.closest(".search-box"))setSearchOpen(false)}}>
   <ScrollTop/>
-  <ScrollProgress/>
+  {location.pathname !== "/" && <ScrollProgress/>}
   <RouteProgress/>
   <CategorySheet cart={cart} add={add} decrement={decrement} onAdd={addFx}/>
   <Header cartCount={count} authenticated={!!user} onLogout={logout} searchValue={searchValue} setSearchValue={setSearchValue} searchOpen={searchOpen} setSearchOpen={setSearchOpen}/>

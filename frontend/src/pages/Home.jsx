@@ -1,12 +1,13 @@
-import { useRef } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowRight, ChevronRight, Minus, Plus, Star } from "lucide-react";
+import { ArrowRight, ChevronLeft, ChevronRight, Minus, Plus, Star } from "lucide-react";
 import HomeHero from "../sections/home/HomeHero.jsx";
 import ProductArt from "../components/ui/ProductArt.jsx";
 import ProductLink from "../components/ui/ProductLink.jsx";
 import { PRODUCTS } from "../data/products.js";
 import { CATEGORIES, DEALS, COMBOS } from "../data/catalog.js";
 import { hideBroken, money } from "../utils/helpers.js";
+import "./home-products.css";
 
 function SectionTitle({ title, to }) {
   return (
@@ -32,56 +33,76 @@ function SectionTitle({ title, to }) {
 
 /* ---------- product tile ---------- */
 function ProductTile({ p, qty, add, decrement, onAdd }) {
-  const ref = useRef(null);
-  const icon = CATEGORIES.find((c) => c.match === p.category)?.icon || "🛒";
+  const card = useRef(null);
   return (
-    <article ref={ref} className="w-[142px] shrink-0 snap-start md:w-[176px]">
-      {/* image only - nothing sits on top of it except the rating chip */}
-      <div className="relative">
-        <ProductLink id={p.id} aria-label={p.name}
-          className="home-product-photo relative block aspect-square w-full overflow-hidden rounded-[22px] border-0 bg-gradient-to-b from-gg-paper to-[#f1e7cc] p-0 shadow-sm ring-1 ring-gg-green/10">
-          <span className="absolute inset-0 grid place-items-center text-4xl">{icon}</span>
-          <div className="absolute inset-0 z-10">
-            <ProductArt product={p} />
-          </div>
-        </ProductLink>
+    <article ref={card} className="home-product-card">
+      <ProductLink id={p.id} aria-label={p.name} className="home-product-photo">
+        <ProductArt product={p} />
+      </ProductLink>
 
-        <span className="pointer-events-none absolute left-2 top-2 z-20 inline-flex items-center gap-1 rounded-full bg-gg-paper/90 px-2 py-1 text-[10.5px] font-extrabold text-gg-ink shadow-sm backdrop-blur">
-          <Star size={10} className="text-gg-orange" fill="currentColor" /> {p.rating}
+      <div className="home-product-info">
+        <span className="home-product-rating" aria-label={`Rated ${p.rating} out of 5`}>
+          <Star size={11} fill="currentColor" aria-hidden="true" /> {p.rating}
         </span>
-      </div>
+        <h3><ProductLink id={p.id}>{p.name}</ProductLink></h3>
+        <p className="home-product-unit">{p.unit}</p>
 
-      <div className="mt-2 px-1">
-        {/* price  |  ADD  ->  becomes quantity stepper once added */}
-        <div className="flex items-center justify-between gap-1.5">
-          <p className="min-w-0 truncate text-[15px] font-extrabold leading-none tracking-tight text-gg-ink">{money(p.price)}</p>
-
+        <div className="home-product-purchase">
+          <strong>{money(p.price)}</strong>
           {qty > 0 ? (
-            <div className="flex h-8 shrink-0 items-center overflow-hidden rounded-lg bg-gg-green text-gg-paper shadow-md shadow-gg-green/25">
-              <button type="button" aria-label="Remove one" onClick={() => decrement(p.id)} className="grid h-8 w-7 place-items-center border-0 bg-transparent p-0 text-gg-paper active:bg-gg-dark"><Minus size={13} strokeWidth={3} /></button>
-              <span className="min-w-4 text-center text-[13px] font-extrabold tabular-nums">{qty}</span>
-              <button type="button" aria-label="Add one" onClick={() => add(p.id)} className="grid h-8 w-7 place-items-center border-0 bg-transparent p-0 text-gg-paper active:bg-gg-dark"><Plus size={13} strokeWidth={3} /></button>
+            <div className="home-product-stepper" role="group" aria-label={`Quantity for ${p.name}`}>
+              <button type="button" aria-label="Remove one" onClick={() => decrement(p.id)}><Minus size={14} /></button>
+              <output>{qty}</output>
+              <button type="button" aria-label="Add one" onClick={() => add(p.id)}><Plus size={14} /></button>
             </div>
           ) : (
-            <button type="button" onClick={() => onAdd(p.id, ref.current?.querySelector("img, .art-tile"))}
-              className="h-8 shrink-0 rounded-lg border-[1.5px] border-gg-green bg-gg-paper px-3.5 text-[12.5px] font-extrabold tracking-wide text-gg-green transition active:scale-95 active:bg-gg-green/10">
+            <button type="button" className="home-product-add" aria-label={`Add ${p.name} to basket`}
+              onClick={() => onAdd(p.id, card.current?.querySelector("img, .art-tile"))}>
               ADD
             </button>
           )}
         </div>
-
-        <h3 className="mt-1.5 line-clamp-2 text-[13px] font-semibold leading-snug text-gg-ink"><ProductLink id={p.id}>{p.name}</ProductLink></h3>
-        <p className="mt-0.5 text-xs font-medium text-gg-ink/55">{p.unit}</p>
       </div>
     </article>
   );
 }
 
 function ProductRow({ title, to, items, cart, add, decrement, onAdd }) {
+  const rail = useRef(null);
+  const railId = useId();
+  const [edges, setEdges] = useState({ previous: false, next: false });
+
+  useEffect(() => {
+    const track = rail.current;
+    const update = () => setEdges({
+      previous: track.scrollLeft > 2,
+      next: track.scrollLeft + track.clientWidth < track.scrollWidth - 2,
+    });
+    const resize = new ResizeObserver(update);
+    resize.observe(track);
+    update();
+    track.addEventListener("scroll", update, { passive: true });
+    return () => {
+      resize.disconnect();
+      track.removeEventListener("scroll", update);
+    };
+  }, [items.length]);
+
+  const slide = (direction) => {
+    const track = rail.current;
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    track.scrollBy({ left: direction * track.clientWidth * 0.8, behavior: reducedMotion ? "instant" : "smooth" });
+  };
+
   return (
-    <section className="mt-3 md:mt-5">
+    <section className="home-product-section">
       <SectionTitle title={title} to={to} />
-<div className="no-scrollbar flex snap-x scroll-px-6 gap-3 overflow-x-auto px-6 pb-2 md:gap-5 md:scroll-px-0 md:px-0">        {items.map((p) => <ProductTile key={p.id} p={p} qty={cart[p.id] || 0} add={add} decrement={decrement} onAdd={onAdd} />)}
+      <div className="home-product-carousel">
+        <div id={railId} ref={rail} className="home-product-rail no-scrollbar">
+          {items.map((p) => <ProductTile key={p.id} p={p} qty={cart[p.id] || 0} add={add} decrement={decrement} onAdd={onAdd} />)}
+        </div>
+        {edges.previous && <button type="button" className="home-product-arrow previous" aria-label={`Previous ${title} products`} aria-controls={railId} onClick={() => slide(-1)}><ChevronLeft size={21} /></button>}
+        {edges.next && <button type="button" className="home-product-arrow next" aria-label={`More ${title} products`} aria-controls={railId} onClick={() => slide(1)}><ChevronRight size={21} /></button>}
       </div>
     </section>
   );

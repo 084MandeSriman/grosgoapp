@@ -1,40 +1,118 @@
 import { Router } from "express";
 import bcrypt from "bcryptjs";
-import { pool, query, queryOne } from "../db.js";
+import { query, queryOne, withTransaction } from "../db.js";
 import { signToken, requireAuth } from "../middleware/auth.js";
 import { bad, HttpError, str, emailOk } from "../utils/http.js";
 import { publicUser } from "../utils/serialize.js";
+import { config } from "../config.js";
+import { hashResetToken, newResetToken, sendResetEmail } from "../utils/password-reset.js";
 
 const r = Router();
 
 const pwProblems = (p) =>
   p.length < 8 || !/[A-Z]/.test(p) || !/[a-z]/.test(p) || !/[0-9]/.test(p) || !/[^A-Za-z0-9\s]/.test(p);
 
+function validatePassword(password) {
+  if (pwProblems(password) || Buffer.byteLength(password) > 72)
+    throw bad("Use at least 8 characters with an uppercase letter, a lowercase letter, a number and a special character. Use at most 72 bytes.");
+}
+
+function mobileNumber(value) {
+  const input = str(value, 40);
+  if (!/^(?:\+|00)?[\d ().-]+$/.test(input)) return null;
+  const compact = input.replace(/[ ().-]/g, "");
+  const international = /^07\d{9}$/.test(compact) ? "+44" + compact.slice(1) : compact.replace(/^00/, "+");
+  return /^\+[1-9]\d{7,14}$/.test(international) ? international : null;
+}
+
+function accountSaveError(error) {
+  if (error.code === "ER_DUP_ENTRY") {
+    if (error.message.includes("uq_user_auth_mobile")) throw new HttpError(409, "That mobile number is already used by another account.");
+    throw new HttpError(409, "That email is already used by another account.");
+  }
+  throw error;
+}
+
 r.post("/auth/register", async (req, res) => {
   const name = str(req.body?.name, 120);
   const email = str(req.body?.email, 190).toLowerCase();
+  const phone = mobileNumber(req.body?.phone);
   const password = String(req.body?.password || "");
   if (!name) throw bad("Please enter your name.");
   if (!emailOk(email)) throw bad("Please enter a valid email address.");
-  if (pwProblems(password) || password.length > 200)
-    throw bad("Password must have at least 8 characters with a capital letter, a small letter, a number and a special character.");
-  if (await queryOne("SELECT id FROM users WHERE email = ?", [email]))
-    throw new HttpError(409, "An account with this email already exists. Please sign in.");
+  if (!phone) throw bad("Enter a valid UK mobile number or include the international country code.");
+  validatePassword(password);
   const hash = await bcrypt.hash(password, 10);
-  const [ins] = await pool.query(
-    "INSERT INTO users (name,email,password_hash) VALUES (?,?,?)", [name, email, hash]);
-  const user = await queryOne("SELECT id,name,email,phone,DATE_FORMAT(dob,'%Y-%m-%d') AS dob,role FROM users WHERE id = ?", [ins.insertId]);
+  const user = await withTransaction(async (connection) => {
+    const [ins] = await connection.query("INSERT INTO users (name,email,phone,password_hash) VALUES (?,?,?,?)", [name, email, phone, hash]);
+    await connection.query("INSERT INTO user_auth (user_id,mobile) VALUES (?,?)", [ins.insertId, phone]);
+    return { id: ins.insertId, name, email, phone, role: "customer" };
+  }).catch(accountSaveError);
   res.status(201).json({ token: signToken(user), user: publicUser(user) });
 });
 
 r.post("/auth/login", async (req, res) => {
-  const email = str(req.body?.email, 190).toLowerCase();
+  const identifier = str(req.body?.identifier ?? req.body?.email, 190);
+  const byEmail = emailOk(identifier);
+  const value = byEmail ? identifier.toLowerCase() : mobileNumber(identifier);
   const password = String(req.body?.password || "");
-  const u = await queryOne("SELECT id,name,email,phone,DATE_FORMAT(dob,'%Y-%m-%d') AS dob,role,is_active,password_hash FROM users WHERE email = ?", [email]);
+  const u = value && await queryOne(`SELECT u.id,u.name,u.email,u.phone,DATE_FORMAT(u.dob,'%Y-%m-%d') AS dob,
+    u.role,u.is_active,u.password_hash,a.session_version FROM users u LEFT JOIN user_auth a ON a.user_id = u.id
+    WHERE ${byEmail ? "u.email = ?" : "a.mobile = ? AND u.role = 'customer'"}`, [value]);
   const ok = u && (await bcrypt.compare(password, u.password_hash));
-  if (!ok) throw new HttpError(401, "Incorrect email or password.");
+  if (!ok) throw new HttpError(401, "Incorrect sign-in details.");
   if (!u.is_active) throw new HttpError(403, "This account has been deactivated. Please contact GrosGo support.");
   res.json({ token: signToken(u), user: publicUser(u) });
+});
+
+r.post("/auth/forgot-password", async (req, res) => {
+  const email = str(req.body?.email, 190).toLowerCase();
+  if (!emailOk(email)) throw bad("Enter your account email address.");
+  if (!config.passwordReset.apiKey || !config.passwordReset.from)
+    throw new HttpError(503, "Password reset emails are temporarily unavailable.");
+
+  const token = newResetToken();
+  const hash = hashResetToken(token);
+  const userId = await withTransaction(async (connection) => {
+    const [[user]] = await connection.query("SELECT id FROM users WHERE email = ? AND role = 'customer' AND is_active = 1 FOR UPDATE", [email]);
+    if (!user) return null;
+    const [[recent]] = await connection.query("SELECT user_id FROM user_auth WHERE user_id = ? AND reset_expires_at > UTC_TIMESTAMP() + INTERVAL 29 MINUTE", [user.id]);
+    if (recent) return null;
+    await connection.query(`INSERT INTO user_auth (user_id,reset_hash,reset_expires_at) VALUES (?,?,UTC_TIMESTAMP() + INTERVAL 30 MINUTE)
+      ON DUPLICATE KEY UPDATE reset_hash = VALUES(reset_hash), reset_expires_at = VALUES(reset_expires_at)`, [user.id, hash]);
+    return user.id;
+  });
+  res.status(202).json({ ok: true });
+  if (userId) {
+    try {
+      await sendResetEmail(email, token);
+    } catch (error) {
+      console.error("Password reset email failed:", error.message);
+      await query("UPDATE user_auth SET reset_hash = NULL, reset_expires_at = NULL WHERE user_id = ? AND reset_hash = ?", [userId, hash])
+        .catch(() => console.error("Could not clear the unsent password reset token."));
+    }
+  }
+});
+
+r.post("/auth/reset-password", async (req, res) => {
+  const token = req.body?.token;
+  const password = String(req.body?.password || "");
+  const invalidLink = () => bad("This reset link is invalid or expired. Request a new one.");
+  if (typeof token !== "string" || !/^[\w-]{43}$/.test(token)) throw invalidLink();
+  validatePassword(password);
+  const hash = hashResetToken(token);
+  const reset = await queryOne("SELECT user_id FROM user_auth WHERE reset_hash = ? AND reset_expires_at > UTC_TIMESTAMP()", [hash]);
+  if (!reset) throw invalidLink();
+  const passwordHash = await bcrypt.hash(password, 10);
+  await withTransaction(async (connection) => {
+    const [[user]] = await connection.query("SELECT id FROM users WHERE id = ? AND role = 'customer' AND is_active = 1 FOR UPDATE", [reset.user_id]);
+    if (!user) throw invalidLink();
+    const [used] = await connection.query(`UPDATE user_auth SET reset_hash = NULL, reset_expires_at = NULL, session_version = session_version + 1
+      WHERE user_id = ? AND reset_hash = ? AND reset_expires_at > UTC_TIMESTAMP()`, [user.id, hash]);
+    if (!used.affectedRows) throw invalidLink();
+    await connection.query("UPDATE users SET password_hash = ? WHERE id = ?", [passwordHash, user.id]);
+  });
+  res.json({ ok: true });
 });
 
 r.post("/auth/logout", (_req, res) => res.json({ ok: true }));
@@ -45,13 +123,30 @@ r.patch("/me", requireAuth, async (req, res) => {
   const u = req.user;
   const name = str(req.body?.name ?? u.name, 120) || u.name;
   const email = str(req.body?.email ?? u.email, 190).toLowerCase();
-  const phone = str(req.body?.phone ?? u.phone, 40);
+  const providedPhone = str(req.body?.phone ?? u.phone, 40);
+  const mobile = u.role === "customer" && providedPhone ? mobileNumber(providedPhone) : null;
+  if (u.role === "customer" && providedPhone && !mobile && providedPhone !== u.phone)
+    throw bad("Enter a valid UK mobile number or include the international country code.");
+  const phone = mobile || providedPhone;
   let dob = str(req.body?.dob ?? u.dob, 10);
   if (!emailOk(email)) throw bad("Please enter a valid email address.");
   if (dob && !/^\d{4}-\d{2}-\d{2}$/.test(dob)) throw bad("Please enter your date of birth as YYYY-MM-DD.");
-  if (await queryOne("SELECT id FROM users WHERE email = ? AND id <> ?", [email, u.id]))
-    throw new HttpError(409, "That email is already used by another account.");
-  await query("UPDATE users SET name=?, email=?, phone=?, dob=? WHERE id=?", [name, email, phone, dob || null, u.id]);
+  await withTransaction(async (connection) => {
+    const [[current]] = await connection.query("SELECT email FROM users WHERE id = ? FOR UPDATE", [u.id]);
+    if (!current) throw new HttpError(401, "Please sign in to continue.");
+    await connection.query("UPDATE users SET name=?, email=?, phone=?, dob=? WHERE id=?", [name, email, phone, dob || null, u.id]);
+    if (u.role === "customer" && req.body?.phone !== undefined && (!providedPhone || mobile)) {
+      if (mobile) {
+        // Update only this user's row. A duplicate mobile owned by another user must fail the save.
+        const [[existing]] = await connection.query("SELECT user_id FROM user_auth WHERE user_id = ?", [u.id]);
+        if (existing) await connection.query("UPDATE user_auth SET mobile = ? WHERE user_id = ?", [mobile, u.id]);
+        else await connection.query("INSERT INTO user_auth (user_id,mobile) VALUES (?,?)", [u.id, mobile]);
+      } else {
+        await connection.query("UPDATE user_auth SET mobile = NULL WHERE user_id = ?", [u.id]);
+      }
+    }
+    if (email !== current.email) await connection.query("UPDATE user_auth SET reset_hash = NULL, reset_expires_at = NULL WHERE user_id = ?", [u.id]);
+  }).catch(accountSaveError);
   res.json({ user: publicUser({ ...u, name, email, phone, dob }) });
 });
 

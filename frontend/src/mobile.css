@@ -193,8 +193,6 @@
   /* lift the floating basket bar and back-to-top button above the new bar */
   .cart-bar-wrap { bottom: calc(84px + env(safe-area-inset-bottom, 0px)); }
   .to-top { bottom: calc(150px + env(safe-area-inset-bottom, 0px)); right: 14px; }
-  /* leave room at the very bottom of every page */
-  .app-shell:has(.bottom-nav) { padding-bottom: calc(84px + env(safe-area-inset-bottom, 0px)); }
 }
 
 /* ===================== Home greeting + aisle chips (phones only) ===================== */
@@ -258,10 +256,34 @@
   .deal-timer-label { width: 100%; margin: 0 0 2px; }
   .timer-box { min-width: 48px; padding: 7px 8px; }
 
-  /* ---- no website-style footer inside the app ---- */
-  .stay-wrap, .footer-grid { display: none !important; }
-  .footer { padding: 6px 0 4px; margin-top: 8px; }
-  .footer-bottom { padding-top: 14px; padding-bottom: 14px; border-top: 0 !important; justify-content: center; text-align: center; font-size: 10px; opacity: .85; }
+  .stay-wrap { display: none !important; }
+  .app-shell > .footer {
+    padding-block: 28px calc(84px + env(safe-area-inset-bottom, 0px));
+    margin-top: 8px;
+  }
+  .app-shell:has(.cart-bar) > .footer {
+    padding-bottom: calc(152px + env(safe-area-inset-bottom, 0px));
+  }
+  .footer-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 22px 16px;
+    padding-bottom: 22px;
+  }
+  .footer-grid > :last-child { grid-column: 1 / -1; }
+  .footer-grid > div:not(:first-child) { gap: 4px; }
+  .footer-grid h4 { margin: 0 0 6px; }
+  .footer-grid > div:not(:first-child) > a {
+    display: flex;
+    align-items: center;
+    min-height: 36px;
+    overflow-wrap: anywhere;
+  }
+  .footer-bottom {
+    display: grid;
+    gap: 7px;
+    padding-block: 14px;
+    line-height: 1.5;
+  }
 
   /* ---- smooth, app-like scrolling for horizontal rails ---- */
   .chip-rail, .ag-rail, .category-rail { -webkit-overflow-scrolling: touch; scrollbar-width: none; }

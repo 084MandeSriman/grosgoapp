@@ -5,7 +5,7 @@ import { img, hideBroken, isProductPath } from "../utils/helpers.js";
 import "../auth.css";
 
 export default function LoginPage({ onLogin }) {
-  const [email, setEmail] = useState("");
+  const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
   const [show, setShow] = useState(false);
   const [errors, setErrors] = useState({});
@@ -20,12 +20,12 @@ export default function LoginPage({ onLogin }) {
   const submit = async (e) => {
     e.preventDefault();
     const er = {};
-    if (!/^\S+@\S+\.\S+$/.test(email.trim())) er.email = "Please enter a valid email address.";
+    if (!identifier.trim()) er.identifier = "Enter your email address or mobile number.";
     if (!password) er.password = "Please enter your password.";
     setErrors(er); setFormError("");
     if (Object.keys(er).length) { setShake((s) => s + 1); return; }
     setBusy(true);
-    try { await onLogin(email.trim(), password); navigate(from, { replace: true }); }
+    try { await onLogin(identifier.trim(), password); navigate(from, { replace: true }); }
     catch (err) { setFormError(err.message || "Could not sign in."); setShake((s) => s + 1); }
     setBusy(false);
   };
@@ -44,14 +44,16 @@ export default function LoginPage({ onLogin }) {
         <img className="al-logo al-i" style={i(0)} src="/logo/logo-header.png" alt="GrosGo" draggable="false" />
         <h1 className="al-i" style={i(1)}>Welcome back</h1>
         <p className="al-sub al-i" style={i(2)}>Sign in to continue shopping</p>
+        {location.state?.passwordReset && <p className="al-sub" role="status">Password updated. Sign in with your new password.</p>}
         {formError && <div key={shake} className="al-formerr">{formError}</div>}
 
-        <label className="al-label al-i" style={i(3)}>Email address
-          <div className={`al-field ${errors.email ? "invalid" : ""}`}><Mail size={18} />
-            <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" autoComplete="email" />
+        <label className="al-label al-i" style={i(3)}>Email address or mobile number
+          <div className={`al-field ${errors.identifier ? "invalid" : ""}`}><Mail size={18} />
+            <input value={identifier} onChange={(e) => setIdentifier(e.target.value)} placeholder="Email or mobile number" autoComplete="username" autoCapitalize="none" />
           </div>
-          {errors.email && <small className="al-err">{errors.email}</small>}
+          {errors.identifier && <small className="al-err">{errors.identifier}</small>}
         </label>
+        <Link className="al-forgot" to="/forgot-password">Forgot password?</Link>
 
         <label className="al-label al-i" style={i(4)}>Password
           <div className={`al-field ${errors.password ? "invalid" : ""}`}><LockKeyhole size={18} />

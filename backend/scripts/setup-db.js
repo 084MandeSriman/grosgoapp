@@ -12,7 +12,7 @@ const dir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../da
 const reset = process.argv.includes("--reset");
 if (reset && !process.argv.includes("--yes")) { console.error("Refusing to reset without --yes"); process.exit(1); }
 
-const TABLES = ["order_items", "orders", "cart_items", "addresses", "user_preferences", "newsletter_subscribers",
+const TABLES = ["order_items", "orders", "cart_items", "addresses", "user_preferences", "newsletter_subscribers", "user_auth",
   "combo_items", "combos", "deals", "reviews", "products", "categories", "users", "uploaded_images"];
 
 let conn;
@@ -26,9 +26,11 @@ try {
     console.log("✔ old tables dropped");
   }
   await conn.query(fs.readFileSync(path.join(dir, "schema.sql"), "utf8"));
+  await conn.query(fs.readFileSync(path.join(dir, "auth.sql"), "utf8"));
   await conn.query(fs.readFileSync(path.join(dir, "uploaded_images.sql"), "utf8"));
   console.log("✔ schema.sql applied");
   await conn.query(fs.readFileSync(path.join(dir, "seed.sql"), "utf8"));
+  await conn.query(fs.readFileSync(path.join(dir, "catalog-photos.sql"), "utf8"));
   console.log("✔ seed.sql applied");
   const [[c]] = await conn.query("SELECT (SELECT COUNT(*) FROM categories) AS categories, (SELECT COUNT(*) FROM products) AS products, (SELECT COUNT(*) FROM combos) AS combos");
   console.log(`✔ database now has ${c.categories} categories, ${c.products} products, ${c.combos} combos`);

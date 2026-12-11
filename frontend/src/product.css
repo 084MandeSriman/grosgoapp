@@ -20,30 +20,19 @@
 }
 
 .product-photo:has(.product-image),
-.home-product-photo:has(.product-image),
 .cart-thumb:has(.product-image),
 .sh-thumb:has(.product-image) {
   background: none;
   animation: none;
 }
 
-.home-product-photo:has(.product-image) > span {
-  display: none;
-}
-
 .product-photo .product-image,
-.home-product-photo .product-image,
 .cart-thumb .product-image,
 .sh-thumb .product-image,
 .header-main .suggestions img,
 .payment-summary .payment-product img {
   display: block;
   object-fit: contain;
-}
-
-.home-product-photo .product-image {
-  width: 100%;
-  height: 100%;
 }
 
 .product-card:hover .product-photo .product-image {
@@ -112,6 +101,7 @@
 }
 
 .product-page-art .art-tile {
+  position: relative;
   width: 100%;
   aspect-ratio: 1.05;
   border-radius: 22px;

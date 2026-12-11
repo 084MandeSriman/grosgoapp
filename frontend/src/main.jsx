@@ -14,6 +14,7 @@ const html = document.documentElement;
 const splash = document.getElementById("boot-splash");
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const finishBoot = () => { html.classList.remove("boot-run", "boot-hold", "boot-reveal"); if (splash) splash.remove(); };
+let bootStarted = false;
 
 const isAdmin = location.pathname === "/admin" || location.pathname.startsWith("/admin/");
 const inFrame = window.self !== window.top;
@@ -28,8 +29,12 @@ try { view = localStorage.getItem("grosgo-view") || import.meta.env.VITE_DESKTOP
 const showFrame = isDesktop && !inFrame && !isAdmin && !isProductPath(location.pathname) && view !== "wide";
 
 const root = createRoot(document.getElementById("root"));
+const notifyFrameReady = () => {
+  if (inFrame) window.parent.postMessage({ type: "grosgo-ready" }, location.origin);
+};
 
 function LoadError({ message, onRetry }) {
+  React.useEffect(notifyFrameReady, []);
   return (
     <div style={{ minHeight: "100vh", display: "grid", placeItems: "center", padding: 24, textAlign: "center", fontFamily: "DM Sans, system-ui, sans-serif", color: "#2b4a24" }}>
       <div style={{ maxWidth: 380 }}>
@@ -46,6 +51,7 @@ function LoadError({ message, onRetry }) {
 function FrameSync() {
   const { useLocation } = RR;
   const loc = useLocation();
+  React.useEffect(notifyFrameReady, []);
   React.useEffect(() => { window.parent.postMessage({ type: "grosgo-route", path: loc.pathname + loc.search + loc.hash }, location.origin); }, [loc]);
   return null;
 }
@@ -71,7 +77,7 @@ async function startStore() {
     );
     initDynamicUI();
     initEnhance();
-    bootSequence();
+    if (!inFrame) bootSequence();
   } catch (e) {
     console.error(e);
     finishBoot();
@@ -79,21 +85,27 @@ async function startStore() {
   }
 }
 
-/* ===== App launch (phones): logo builds itself, flies into the header, home screen reveals ===== */
+/* ===== App launch: build the logo, then reveal the store ===== */
 async function bootSequence() {
+  if (bootStarted) return;
+  bootStarted = true;
   try {
-    const isPhone = window.matchMedia("(max-width: 760px)").matches;
     const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const logo = splash && splash.querySelector(".bs-logo");
-    if (!splash || !logo || !isPhone || calm) return finishBoot();
-    await wait(1550);
+    if (!logo || calm) return finishBoot();
+    await wait(Math.max(0, 1550 - performance.now()));
     let img = null, target = null;
-    for (let i = 0; i < 30 && !target; i++) {
-      img = document.querySelector(".header-main > .brand .brand-logo");
+    for (let i = 0; i < 5 && !target; i++) {
+      img = document.querySelector(showFrame ? ".df-side img" : ".header-main > .brand .brand-logo");
       if (img) { try { await img.decode(); } catch {} const r = img.getBoundingClientRect(); if (r.width > 0) target = r; }
       if (!target) await wait(50);
     }
-    if (!target) { splash.classList.add("hide"); await wait(500); return finishBoot(); }
+    if (!target) {
+      html.classList.add("boot-reveal");
+      splash.classList.add("hide");
+      await wait(500);
+      return finishBoot();
+    }
     const r0 = logo.getBoundingClientRect();
     const s = target.width / (r0.width * 0.8299);
     const tx = target.left - r0.left - s * 0.0971 * r0.width;
@@ -122,15 +134,20 @@ async function bootSequence() {
 }
 
 (async function start() {
-  if (isAdmin) {
+  try {
+    if (isAdmin) {
+      finishBoot();
+      const { default: AdminRoot } = await import("./admin/AdminRoot.jsx");
+      root.render(<AdminRoot />);
+    } else if (showFrame) {
+      const { default: DesktopFrame } = await import("./DesktopFrame.jsx");
+      root.render(<DesktopFrame onReady={bootSequence} />);
+    } else {
+      if (inFrame) finishBoot();
+      await startStore();
+    }
+  } catch (error) {
     finishBoot();
-    const { default: AdminRoot } = await import("./admin/AdminRoot.jsx");
-    root.render(<AdminRoot />);
-  } else if (showFrame) {
-    finishBoot();
-    const { default: DesktopFrame } = await import("./DesktopFrame.jsx");
-    root.render(<DesktopFrame />);
-  } else {
-    startStore();
+    root.render(<LoadError message={error.message} onRetry={() => location.reload()} />);
   }
 })();

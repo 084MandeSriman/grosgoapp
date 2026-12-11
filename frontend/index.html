@@ -9,12 +9,12 @@
     <link rel="preconnect" href="https://images.unsplash.com" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />    <style>
-      /* ===== Opening logo animation (phones only) ===== */
+      /* ===== Opening logo animation ===== */
       #boot-splash{position:fixed;inset:0;z-index:9999;display:grid;place-items:center;overflow:hidden;transition:opacity .4s ease,visibility .4s}
       #boot-splash::before{content:"";position:absolute;inset:0;background:radial-gradient(circle at 50% 42%,#fff8e6 0%,#fdf8e9 100%);transition:opacity .6s cubic-bezier(.4,0,.2,1)}
       #boot-splash.go::before{opacity:0}
       #boot-splash.hide{opacity:0;visibility:hidden}
-      @media (min-width:761px){#boot-splash{display:none!important}}
+      html.boot-embedded #boot-splash, html.boot-admin #boot-splash{display:none}
       #boot-splash .bs-logo{position:relative;width:min(84vw,400px);aspect-ratio:917/334;will-change:transform;animation:bsLogoIn .55s cubic-bezier(.22,1,.36,1) both}
       #boot-splash .bs-logo img{position:absolute;display:block;user-select:none;-webkit-user-drag:none}
       #boot-splash .bs-l{opacity:0;transform-origin:50% 100%;animation:bsLetter .6s cubic-bezier(.34,1.56,.64,1) both}
@@ -41,15 +41,24 @@
 
       /* home screen waits behind the splash, then opens outward from where the logo lands */
       .header-main .brand-logo{transition:opacity .14s linear}
-      @media (max-width:760px){
-        html.boot-run #root{opacity:0;clip-path:circle(0px at var(--bx,60px) var(--by,40px));animation:bsFailsafe .01s 6s forwards}
-        html.boot-run.boot-reveal #root{opacity:1;clip-path:circle(220vmax at var(--bx,60px) var(--by,40px));animation:none;transition:opacity .45s ease-out,clip-path .8s cubic-bezier(.22,1,.36,1)}
-        html.boot-hold .header-main .brand-logo{opacity:0}
+      html.boot-run #root{opacity:0;clip-path:circle(0px at var(--bx,50%) var(--by,50%));animation:bsFailsafe .01s 6s forwards}
+      html.boot-run.boot-reveal #root{opacity:1;clip-path:circle(220vmax at var(--bx,50%) var(--by,50%));animation:none;transition:opacity .45s ease-out,clip-path .8s cubic-bezier(.22,1,.36,1)}
+      html.boot-hold .header-main .brand-logo, html.boot-hold .df-side img{opacity:0}
+      @media (prefers-reduced-motion:reduce){
+        #boot-splash, #boot-splash::before{transition:none}
+        #boot-splash .bs-logo, #boot-splash .bs-logo img{animation:none;opacity:1;clip-path:none}
+        #boot-splash .bs-shine{display:none}
       }
     </style>
+    <script>
+      if (window.self !== window.top || /^\/admin(?:\/|$)/.test(location.pathname)) {
+        document.documentElement.classList.remove("boot-run", "boot-hold");
+        document.documentElement.classList.add(window.self !== window.top ? "boot-embedded" : "boot-admin");
+      }
+    </script>
   </head>
   <body>
-    <div id="boot-splash">
+    <div id="boot-splash" role="status" aria-label="Loading GrosGo">
       <div class="bs-logo">
         <img class="bs-l bs-g1" src="/logo/g1.png" alt="" />
         <img class="bs-l bs-ro" src="/logo/ro.png" alt="" />

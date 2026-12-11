@@ -4,7 +4,7 @@ import { queryOne } from "../db.js";
 import { HttpError } from "../utils/http.js";
 
 export const signToken = (user) =>
-  jwt.sign({ sub: String(user.id), role: user.role }, config.jwtSecret, { expiresIn: config.jwtExpiresIn });
+  jwt.sign({ sub: String(user.id), role: user.role, ver: user.session_version ?? 0 }, config.jwtSecret, { expiresIn: config.jwtExpiresIn });
 
 async function loadUser(req) {
   const h = req.headers.authorization || "";
@@ -12,8 +12,9 @@ async function loadUser(req) {
   if (!token) return null;
   let payload;
   try { payload = jwt.verify(token, config.jwtSecret); } catch { return null; }
-  const u = await queryOne("SELECT id,name,email,phone,DATE_FORMAT(dob,'%Y-%m-%d') AS dob,role,is_active FROM users WHERE id = ?", [payload.sub]);
-  return u && u.is_active ? u : null;
+  const u = await queryOne(`SELECT u.id,u.name,u.email,u.phone,DATE_FORMAT(u.dob,'%Y-%m-%d') AS dob,u.role,u.is_active,a.session_version
+    FROM users u LEFT JOIN user_auth a ON a.user_id = u.id WHERE u.id = ?`, [payload.sub]);
+  return u && u.is_active && (payload.ver ?? 0) === (u.session_version ?? 0) ? u : null;
 }
 
 export async function requireAuth(req, _res, next) {

@@ -26,6 +26,11 @@ export const config = {
   clientUrls: String(env.CLIENT_URL || "http://localhost:5173").split(",").map((s) => s.trim().replace(/\/$/, "")).filter(Boolean),
   jwtSecret,
   jwtExpiresIn: env.JWT_EXPIRES_IN || "7d",
+  passwordReset: {
+    apiKey: env.RESEND_API_KEY || "",
+    from: env.RESET_EMAIL_FROM || "",
+    storefrontUrl: env.PASSWORD_RESET_URL || String(env.CLIENT_URL || "http://localhost:5173").split(",")[0].trim(),
+  },
   uploadDir: path.resolve(ROOT, env.UPLOAD_DIR || "./uploads"),
   db: {
     host: env.DB_HOST || "127.0.0.1",
