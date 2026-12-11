@@ -63,7 +63,6 @@ body { background: var(--paper); }
 .nav-link:hover, .nav-link.active { color: var(--forest); }
 .nav-link:after { background: var(--carrot); }
 .nav-link.active:before { background: var(--carrot); }
-.scroll-progress, .route-progress { background: linear-gradient(90deg, var(--fresh), var(--mango), var(--carrot)); }
 
 /* ---------- buttons ---------- */
 .button-dark, .sh-add { background: linear-gradient(135deg, var(--forest), var(--leaf)); color: #fff8e6; }

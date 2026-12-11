@@ -65,7 +65,7 @@ export default function Dashboard() {
         </section>
 
         <section className="ad-card">
-          <header className="ad-card-head"><h2>Best sellers</h2></header>
+          <header className="ad-card-head"><h2>Top products by units sold</h2></header>
           {!s.topProducts.length ? <p className="ad-muted pad">Sales data will appear here.</p> : (
             <ol className="ad-rank">{s.topProducts.map((p, i) => <li key={p.name}><span>{i + 1}</span><div><b>{p.name}</b><small>{p.units} sold</small></div><strong>{money(p.revenue)}</strong></li>)}</ol>
           )}

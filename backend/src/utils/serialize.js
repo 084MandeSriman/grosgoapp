@@ -13,6 +13,11 @@ export const categoryOut = (r) => ({
   tint: [r.tint_from, r.tint_to], sortOrder: r.sort_order, isActive: !!r.is_active,
 });
 
+export const dealOut = (d) => ({
+  slug: d.slug, title: d.title, sub: d.sub, eyebrow: d.eyebrow, copy: d.copy, image: d.image, icon: d.icon,
+  tone: d.tone, badge: d.badge, foods: parseJson(d.foods, []), rule: { type: d.rule_type, value: d.rule_value },
+});
+
 /* r = products row joined with the category columns (c_title, c_slug, c_icon, c_tint_from, c_tint_to) */
 export const productOut = (r) => {
   let art = null;

@@ -2,7 +2,7 @@
 import { Router } from "express";
 import { query } from "../db.js";
 import { parseJson } from "../utils/http.js";
-import { categoryOut, productOut } from "../utils/serialize.js";
+import { categoryOut, dealOut, productOut } from "../utils/serialize.js";
 
 const r = Router();
 
@@ -14,7 +14,7 @@ r.get("/catalog", async (_req, res) => {
   const [cats, prods, deals, combos, comboItems, reviews] = await Promise.all([
     query("SELECT * FROM categories WHERE is_active = 1 ORDER BY sort_order, id"),
     query(`${PRODUCT_SELECT} WHERE p.is_active = 1 AND c.is_active = 1 ORDER BY p.id`),
-    query("SELECT * FROM deals WHERE is_active = 1 ORDER BY sort_order, id"),
+    query("SELECT * FROM deals WHERE is_active = 1 AND slug <> ? ORDER BY sort_order, id", ["under-1"]),
     query("SELECT * FROM combos WHERE is_active = 1 ORDER BY sort_order, id"),
     query(`SELECT ci.combo_id, ci.product_id, ci.qty FROM combo_items ci
            JOIN products p ON p.id = ci.product_id AND p.is_active = 1
@@ -30,10 +30,7 @@ r.get("/catalog", async (_req, res) => {
   res.json({
     categories: cats.map(categoryOut),
     products: prods.map(productOut),
-    deals: deals.map((d) => ({
-      slug: d.slug, title: d.title, sub: d.sub, eyebrow: d.eyebrow, copy: d.copy, image: d.image, icon: d.icon,
-      tone: d.tone, badge: d.badge, foods: parseJson(d.foods, []), rule: { type: d.rule_type, value: d.rule_value },
-    })),
+    deals: deals.map(dealOut),
     combos: combos
       .map((c) => ({
         slug: c.slug, name: c.name, short: c.short, copy: c.copy, image: c.image, icon: c.icon,

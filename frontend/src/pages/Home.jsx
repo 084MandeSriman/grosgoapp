@@ -1,14 +1,11 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowRight, ChevronLeft, ChevronRight, Minus, Plus, Star } from "lucide-react";
+import { ArrowRight, ChevronLeft, ChevronRight } from "lucide-react";
 import HomeHero from "../sections/home/HomeHero.jsx";
-import WishlistButton from "../components/ui/WishlistButton.jsx";
-import ProductArt from "../components/ui/ProductArt.jsx";
-import ProductLink from "../components/ui/ProductLink.jsx";
-import { PRODUCTS } from "../data/products.js";
+import ProductTile from "../components/ui/ProductTile.jsx";
+import { PRODUCTS, bestSellerProducts, onePoundProducts, sortByPopularity } from "../data/products.js";
 import { CATEGORIES } from "../data/catalog.js";
-import { hideBroken, money } from "../utils/helpers.js";
-import "./home-products.css";
+import { hideBroken } from "../utils/helpers.js";
 
 function SectionTitle({ title, to }) {
   return (
@@ -29,43 +26,6 @@ function SectionTitle({ title, to }) {
         </Link>
       )}
     </div>
-  );
-}
-
-/* ---------- product tile ---------- */
-function ProductTile({ p, qty, add, decrement, onAdd }) {
-  const card = useRef(null);
-  return (
-    <article ref={card} className="home-product-card">
-      <ProductLink id={p.id} aria-label={p.name} className="home-product-photo">
-        <ProductArt product={p} />
-      </ProductLink>
-      <WishlistButton product={p} />
-
-      <div className="home-product-info">
-        <span className="home-product-rating" aria-label={`Rated ${p.rating} out of 5`}>
-          <Star size={11} fill="currentColor" aria-hidden="true" /> {p.rating}
-        </span>
-        <h3><ProductLink id={p.id}>{p.name}</ProductLink></h3>
-        <p className="home-product-unit">{p.unit}</p>
-
-        <div className="home-product-purchase">
-          <strong>{money(p.price)}</strong>
-          {qty > 0 ? (
-            <div className="home-product-stepper" role="group" aria-label={`Quantity for ${p.name}`}>
-              <button type="button" aria-label="Remove one" onClick={() => decrement(p.id)}><Minus size={14} /></button>
-              <output>{qty}</output>
-              <button type="button" aria-label="Add one" disabled={qty >= Math.min(p.stock, 99)} onClick={() => add(p.id)}><Plus size={14} /></button>
-            </div>
-          ) : (
-            <button type="button" className="home-product-add" disabled={p.stock <= 0} aria-label={`Add ${p.name} to basket`}
-              onClick={() => onAdd(p.id, card.current?.querySelector("img, .art-tile"))}>
-              {p.stock > 0 ? "Add" : "Sold out"}
-            </button>
-          )}
-        </div>
-      </div>
-    </article>
   );
 }
 
@@ -111,11 +71,9 @@ function ProductRow({ title, to, items, cart, add, decrement, onAdd }) {
 }
 
 export default function Home({ cart, add, decrement, authenticated, onAdd, userName }) {
-  const bestSellers = [...PRODUCTS].sort((a, b) => b.popularity - a.popularity).slice(0, 10);
-  const aisleRows = CATEGORIES
-    .map((c) => ({ c, items: PRODUCTS.filter((p) => p.category === c.match) }))
-    .filter((r) => r.items.length >= 3)
-    .slice(0, 3);
+  const allProducts = [...PRODUCTS].sort(sortByPopularity);
+  const bestSellers = bestSellerProducts(PRODUCTS);
+  const budgetProducts = onePoundProducts(allProducts);
   const row = { cart, add, decrement, onAdd };
 
   return (
@@ -144,13 +102,15 @@ export default function Home({ cart, add, decrement, authenticated, onAdd, userN
         </div>
       </section>
 
-      {/* best sellers */}
-      <ProductRow title="Best sellers" to="/best-sellers" items={bestSellers} {...row} />
+      {bestSellers.length > 0 && (
+        <ProductRow title="Best sellers" to="/best-sellers" items={bestSellers} {...row} />
+      )}
 
-      {/* aisle rows */}
-      {aisleRows.map(({ c, items }) => (
-        <ProductRow key={c.slug} title={c.title} to={`/categories/${c.slug}`} items={items} {...row} />
-      ))}
+      {budgetProducts.length > 0 && (
+        <ProductRow title="£1 or less" to="/all-products?collection=under-1" items={budgetProducts} {...row} />
+      )}
+
+      <ProductRow title="All products" to="/all-products" items={allProducts} {...row} />
 
     </div>
     </>

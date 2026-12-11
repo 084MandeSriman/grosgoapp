@@ -20,7 +20,7 @@ export async function loadCatalog() {
     const { type, value } = x.rule;
     const pick = type === "max_price" ? (p) => p.price <= Number(value)
       : type === "category" ? (p) => p.categorySlug === value
-      : (() => { const ids = new Set(String(value).split(",").map(Number)); return (p) => ids.has(p.id); })();
+      : (() => { const ids = new Set(String(value).split(",").map((id) => id.trim())); return (p) => ids.has(String(p.id)); })();
     return { ...x, image: assetUrl(x.image), pick };
   }));
   swap(COMBOS, d.combos.map((c) => ({ ...c, image: assetUrl(c.image) })));

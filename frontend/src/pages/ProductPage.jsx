@@ -4,7 +4,7 @@ import { Link, useLocation, useParams } from "react-router-dom";
 import NotFound from "../components/ui/NotFound.jsx";
 import WishlistButton from "../components/ui/WishlistButton.jsx";
 import ProductArt from "../components/ui/ProductArt.jsx";
-import ProductCard from "../components/ui/ProductCard.jsx";
+import ProductTile from "../components/ui/ProductTile.jsx";
 import { CATEGORIES } from "../data/catalog.js";
 import { PRODUCTS } from "../data/products.js";
 import { isProductPath, money } from "../utils/helpers.js";
@@ -99,9 +99,9 @@ export default function ProductPage({ cart, add, decrement, onAdd }) {
             <h2 id="related-products">More from {product.category}</h2>
             <Link to={categoryPath}>See all <ArrowRight size={16} /></Link>
           </div>
-          <div className="product-page-related-grid">
+          <div className="compact-product-grid">
             {related.map((item) => (
-              <ProductCard key={item.id} product={item} qty={cart[item.id] || 0} onAdd={onAdd} onMinus={decrement} onPlus={add} />
+              <ProductTile key={item.id} p={item} qty={cart[item.id] || 0} onAdd={onAdd} decrement={decrement} add={add} />
             ))}
           </div>
         </section>

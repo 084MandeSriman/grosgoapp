@@ -1,6 +1,5 @@
-import { useParams } from "react-router-dom";
-import ChipRail from "../components/ui/ChipRail.jsx";
-import CollectionHero from "../components/ui/CollectionHero.jsx";
+import { Link, useParams } from "react-router-dom";
+import { ArrowLeft } from "lucide-react";
 import NotFound from "../components/ui/NotFound.jsx";
 import ProductSection from "../components/ui/ProductSection.jsx";
 import { CATEGORIES } from "../data/catalog.js";
@@ -10,9 +9,11 @@ export default function CategoryPage({cart,add,decrement,onAdd}){
   const {slug}=useParams(); const cat=CATEGORIES.find(c=>c.slug===slug);
   if(!cat)return <NotFound to="/categories" label="All categories"/>;
   const products=PRODUCTS.filter(p=>p.category===cat.match);
-  return <div className="wrap page-content collection-page">
-    <CollectionHero backTo="/categories" backLabel="All categories" title={cat.title} image={cat.image} icon={cat.icon} foods={cat.foods} stats={[`${products.length} products`]}/>
+  return <div className="wrap page-content">
+    <div className="page-intro">
+      <Link to="/categories" className="text-link"><ArrowLeft size={16} aria-hidden="true" /> All categories</Link>
+      <h1>{cat.title}</h1>
+    </div>
     <ProductSection key={cat.slug} products={products} cart={cart} add={add} decrement={decrement} onAdd={onAdd} heading="Products"/>
-    <ChipRail title="Keep exploring" items={CATEGORIES.map(c=>({slug:c.slug,icon:c.icon,label:c.title}))} base="/categories" current={cat.slug}/>
   </div>;
 }

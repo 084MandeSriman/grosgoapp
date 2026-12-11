@@ -210,12 +210,6 @@
 .ag-chip span { font-size: 16px; }
 .ag-chip:active { transform: scale(.95); background: #f8ebc4; }
 
-/* ===================== Page-change progress bar ===================== */
-.route-progress {
-  position: fixed; top: 3px; left: 0; right: 0; height: 2px; z-index: 199; pointer-events: none;
-  transform-origin: 0 50%; background: linear-gradient(90deg, #f47835, #a2c696);
-}
-
 /* ===================== Loading placeholders: soft shimmer behind images ===================== */
 .product-photo, .quick-image, .editorial-image, .aside-photo {
   background: linear-gradient(100deg, #faf1d6 30%, #fdf9ec 50%, #faf1d6 70%);

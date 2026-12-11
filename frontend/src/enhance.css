@@ -36,8 +36,7 @@ input:focus-visible, select:focus-visible { outline-offset: 1px; }
   }
 }
 
-/* ---------- top progress bar + nav ---------- */
-.scroll-progress { background: linear-gradient(90deg, var(--fresh), var(--mango), var(--carrot)); }
+/* ---------- navigation ---------- */
 .nav-link:after { height: 3px; border-radius: 3px 3px 0 0; background: linear-gradient(90deg, var(--fresh), var(--carrot)); }
 .topline { background: linear-gradient(90deg, var(--forest), #416236 55%, var(--forest)); background-size: 200% 100%; animation: toplineFlow 12s ease-in-out infinite alternate; }
 @keyframes toplineFlow { to { background-position: 100% 0; } }
@@ -131,7 +130,8 @@ input:focus-visible, select:focus-visible { outline-offset: 1px; }
 @keyframes iconWiggle { 0%, 100% { rotate: 0deg; } 30% { rotate: -12deg; scale: 1.1; } 65% { rotate: 8deg; } }
 
 /* ---------- accents on dark photo cards ---------- */
-.deal-card > div > span, .collection-hero .eyebrow, .auth-image-overlay .eyebrow, .bundle-total small { color: var(--mango); }
+.deal-card > div > span, .collection-hero .eyebrow, .auth-image-overlay .eyebrow { color: var(--mango); }
+.bundle-total small { color: var(--ink); }
 .collection-stats span { border-color: rgba(245, 124, 59, .4); }
 
 /* ---------- floating basket bar, toast, footer ---------- */

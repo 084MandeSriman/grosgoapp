@@ -8,7 +8,7 @@ import ProductArt from "../ui/ProductArt.jsx";
 import ProductLink from "../ui/ProductLink.jsx";
 import "../../header.css";
 
-const NAV_ICONS={"HOME":Home,"BEST SELLERS":Star,"CATEGORIES":LayoutGrid,"DEALS":Tag,"COMBOS":Gift};
+const NAV_ICONS={"HOME":Home,"ALL PRODUCTS":Star,"CATEGORIES":LayoutGrid,"DEALS":Tag,"COMBOS":Gift};
 const NavIcon=({label})=>{const I=NAV_ICONS[label];return I?<I size={17}/>:null};
 export default function Header({cartCount,authenticated,onLogout}){
   const navigate = useNavigate();
@@ -29,7 +29,7 @@ export default function Header({cartCount,authenticated,onLogout}){
     event.preventDefault();
     if (!query) return;
     setSearchOpen(false);
-    navigate(`/best-sellers?search=${encodeURIComponent(searchValue.trim())}`);
+    navigate(`/all-products?search=${encodeURIComponent(searchValue.trim())}`);
   }
 
   return <header className={`site-header ${mobileOpen?"menu-open":""}`}>

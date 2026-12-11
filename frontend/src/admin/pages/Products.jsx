@@ -49,7 +49,7 @@ function ProductForm({ product, categories, onClose, onSaved }) {
             <Field label="Badge text"><input value={f.tag} onChange={set("tag")} placeholder="e.g. BEST SELLER" maxLength={80} /></Field>
             <Field label="Stock"><input type="number" min="0" step="1" value={f.stock} onChange={set("stock")} /></Field>
             <Field label="Rating (0–5)"><input type="number" min="0" max="5" step="0.1" value={f.rating} onChange={set("rating")} /></Field>
-            <Field label="Popularity (0–100)" hint="Higher shows earlier in Best sellers."><input type="number" min="0" max="100" step="1" value={f.popularity} onChange={set("popularity")} /></Field>
+            <Field label="Popularity (0–100)" hint="Higher scores appear first when All products is sorted by popularity."><input type="number" min="0" max="100" step="1" value={f.popularity} onChange={set("popularity")} /></Field>
             <div className="ad-field span ad-switch-row">
               <div><b>Visible on the website</b><small>Turn off to hide this product without deleting it.</small></div>
               <Switch checked={!!f.isActive} onChange={(v) => setF((x) => ({ ...x, isActive: v }))} label="Visible" />

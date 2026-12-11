@@ -7,7 +7,7 @@ const REVEAL = [
   ".section-title", ".product-card", ".category-card", ".trust-card", ".quick-card",
   ".stat", ".editorial-banner", ".ab-value", ".ab-step", ".ab-faq-item",
   ".ct", ".deal-card", ".combo-card", ".co-card", ".summary-card", ".marquee-wrap",
-  ".footer-grid > div", ".collection-products-head", ".chip-rail-block",
+  ".footer-grid > div", ".collection-products-head",
   ".ftd-steps", ".why-intro", ".why-row", ".stay"
 ].join(",");
 

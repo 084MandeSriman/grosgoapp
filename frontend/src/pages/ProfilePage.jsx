@@ -64,7 +64,7 @@ export default function ProfilePage({user,onLogout,onUserChange}){
         {tab==="Overview"&&<div>
           <div className="pf-stats">{stats.map((s,i)=><motion.div key={s.label} className="pf-stat" initial={{opacity:0,y:18}} animate={{opacity:1,y:0}} transition={{delay:.1+i*.08}}><span>{s.icon}</span><b>{s.value}</b><small>{s.label}</small></motion.div>)}</div>
           <h3 className="pf-sub">Quick actions</h3>
-          <div className="pf-actions">{[["/best-sellers","🛒","Best sellers","Most-loved picks"],["/categories","🗂️","Categories","Browse every aisle"],["/deals","🏷️","Deals","Small prices, big joy"],["/combos","🎁","Combos","Ready-made bundles"]].map(([to,e,t,s])=><Link key={to} to={to} className="pf-action"><em>{e}</em><div><b>{t}</b><small>{s}</small></div><ArrowRight size={15}/></Link>)}</div>
+          <div className="pf-actions">{[["/all-products","🛒","All products","Browse the full catalogue"],["/categories","🗂️","Categories","Browse every aisle"],["/deals","🏷️","Deals","Small prices, big joy"],["/combos","🎁","Combos","Ready-made bundles"]].map(([to,e,t,s])=><Link key={to} to={to} className="pf-action"><em>{e}</em><div><b>{t}</b><small>{s}</small></div><ArrowRight size={15}/></Link>)}</div>
           <h3 className="pf-sub">Jump to an aisle</h3>
           <div className="cat-chips">{CATEGORIES.map(c=><Link key={c.slug} to={`/categories/${c.slug}`} className="cat-chip"><span>{c.icon}</span>{c.title}</Link>)}</div>
         </div>}
@@ -83,7 +83,7 @@ export default function ProfilePage({user,onLogout,onUserChange}){
           <div className="pf-steps">{["Placed","Packed","On the way","Delivered"].map((s,i)=><div key={s} className={i<o.statusIndex+1?"done":""}><span>{i<o.statusIndex+1?<Check size={13}/>:i+1}</span><b>{s}</b></div>)}</div>
           <div className="pf-items">{o.items.map(i=><div key={i.id} className="pf-item"><em>{CATEGORIES.find(c=>c.match===i.category)?.icon||"🛒"}</em><div><b>{i.name}</b><small>{i.unit} · Qty {i.qty}</small></div><span>{money(i.price*i.qty)}</span></div>)}</div>
           <Link to={`/tracking?order=${o.number}`} className="button button-dark small-button">Track order <ArrowRight size={14}/></Link>
-        </div>):<div className="pf-empty"><span>📦</span><h3>No orders yet</h3><p>Your orders will appear here once you check out.</p><Link to="/best-sellers" className="button button-dark small-button">Shop best sellers <ArrowRight size={14}/></Link></div>)}
+        </div>):<div className="pf-empty"><span>📦</span><h3>No orders yet</h3><p>Your orders will appear here once you check out.</p><Link to="/all-products" className="button button-dark small-button">Shop all products <ArrowRight size={14}/></Link></div>)}
         {tab==="My Addresses"&&<div>
           <AnimatePresence>{adding&&<motion.form className="pf-address-form" onSubmit={addAddress} initial={{opacity:0,height:0}} animate={{opacity:1,height:"auto"}} exit={{opacity:0,height:0}}>
             <div className="form-grid">
@@ -103,7 +103,7 @@ export default function ProfilePage({user,onLogout,onUserChange}){
         </div>}
         {tab==="Payment Methods"&&<div className="pf-pay">
           <div className="pf-card-visual"><span className="pf-chip"/><b>•••• •••• •••• ••••</b><small>CARD HOLDER</small><div>{fullName.toUpperCase()}</div></div>
-          <div><h3>No saved payment methods</h3><p>This is a demo storefront, so card details are never stored. You can still try the checkout with demo details.</p><Link to="/best-sellers" className="button button-outline small-button">Start shopping <ArrowRight size={14}/></Link></div>
+          <div><h3>No saved payment methods</h3><p>This is a demo storefront, so card details are never stored. You can still try the checkout with demo details.</p><Link to="/all-products" className="button button-outline small-button">Start shopping <ArrowRight size={14}/></Link></div>
         </div>}
         {tab==="Notifications"&&<div className="pf-toggles">{Object.keys(notify).map(k=><div key={k} className="pf-toggle"><span><b>{k}</b><small>{notify[k]?"On":"Off"}</small></span><Switch on={notify[k]} label={k} onChange={v=>{const n={...notify,[k]:v};setNotify(n);savePrefs(n,prefs)}}/></div>)}</div>}
         {tab==="Settings"&&<div className="pf-toggles">{Object.keys(prefs).map(k=><div key={k} className="pf-toggle"><span><b>{k}</b><small>{prefs[k]?"On":"Off"}</small></span><Switch on={prefs[k]} label={k} onChange={v=>{const n={...prefs,[k]:v};setPrefs(n);savePrefs(notify,n)}}/></div>)}

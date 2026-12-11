@@ -111,7 +111,6 @@ export default function Categories() {
               </div>
             </article>
           ))}
-          <button className="ad-cat add" onClick={() => setForm({})}><span><Plus size={26} /></span><b>Add category</b></button>
         </div>
       )}
 

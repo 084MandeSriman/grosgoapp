@@ -1,11 +1,13 @@
 import { useEffect, useState } from "react";
 import { BrowserRouter, Navigate, NavLink, Route, Routes, useLocation } from "react-router-dom";
-import { ExternalLink, Layers, LayoutDashboard, Loader2, LogOut, Menu, Package, ReceiptText, Users, X } from "lucide-react";
+import { ExternalLink, Layers, LayoutDashboard, Loader2, LogOut, Menu, Package, ReceiptText, ShoppingBag, Tag, Users, X } from "lucide-react";
 import { adminApi, getAdminToken, setAdminToken, ADMIN_TOKEN_KEY, ADMIN_UNAUTH_EVENT } from "../api.js";
 import { ToastProvider } from "./ui.jsx";
 import Dashboard from "./pages/Dashboard.jsx";
 import Products from "./pages/Products.jsx";
 import Categories from "./pages/Categories.jsx";
+import Deals from "./pages/Deals.jsx";
+import Combos from "./pages/Combos.jsx";
 import Orders from "./pages/Orders.jsx";
 import Customers from "./pages/Customers.jsx";
 import "./admin.css";
@@ -14,6 +16,8 @@ const NAV = [
   { to: "/admin", label: "Dashboard", icon: LayoutDashboard, end: true },
   { to: "/admin/products", label: "Products", icon: Package },
   { to: "/admin/categories", label: "Categories", icon: Layers },
+  { to: "/admin/deals", label: "Deals", icon: Tag },
+  { to: "/admin/combos", label: "Combos", icon: ShoppingBag },
   { to: "/admin/orders", label: "Orders", icon: ReceiptText },
   { to: "/admin/customers", label: "Customers", icon: Users },
 ];
@@ -77,6 +81,8 @@ function Shell({ user, onLogout }) {
             <Route path="/admin" element={<Dashboard />} />
             <Route path="/admin/products" element={<Products />} />
             <Route path="/admin/categories" element={<Categories />} />
+            <Route path="/admin/deals" element={<Deals />} />
+            <Route path="/admin/combos" element={<Combos />} />
             <Route path="/admin/orders" element={<Orders />} />
             <Route path="/admin/customers" element={<Customers />} />
             <Route path="*" element={<Navigate to="/admin" replace />} />

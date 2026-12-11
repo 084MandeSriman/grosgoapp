@@ -7,9 +7,13 @@ import { bad, notFound, str, int, clamp, money, slugify, isHexColor, parseJson, 
 import { categoryOut, productOut, orderOut, ORDER_STATUSES } from "../utils/serialize.js";
 import { PRODUCT_SELECT } from "./catalog.js";
 import { ordersWithItems } from "./orders.js";
+import adminDeals from "./admin-deals.js";
+import adminCombos from "./admin-combos.js";
 
 const r = Router();
 r.use(requireAdmin);
+r.use("/deals", adminDeals);
+r.use("/combos", adminCombos);
 
 const page = (req, def = 15) => {
   const pageSize = clamp(int(req.query.pageSize, def), 1, 100);

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { ArrowRight, Gem, Headphones, Tag, Truck } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { img, hideBroken } from "../../utils/helpers.js";
 import "../../hero.css";
 
@@ -13,13 +13,6 @@ const SLIDES = [
     photo: "photo-1596040033229-a9821ebd058d", emoji: "🌶️" },
   { title: ["Great value,", "every day"], sub: ["Daily deals and combos —", "save more, shop together"], cta: "Today's deals", to: "/deals",
     photo: "photo-1542838132-92c53300491e", emoji: "🛒" },
-];
-
-const PERKS = [
-  [Gem, "Premium Quality", "Fresh & trusted"],
-  [Tag, "Great Value", "Every day"],
-  [Truck, "Fast & Reliable", "Delivery"],
-  [Headphones, "Friendly Support", "Always here"],
 ];
 
 export default function HomeHero() {
@@ -70,12 +63,6 @@ export default function HomeHero() {
           ))}
         </div>
       </div>
-
-      <ul className="hv-perks">
-        {PERKS.map(([Icon, t, s]) => (
-          <li key={t}><i><Icon size={20} /></i><div><b>{t}</b><small>{s}</small></div></li>
-        ))}
-      </ul>
     </section>
   );
 }

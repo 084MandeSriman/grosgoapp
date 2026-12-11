@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import ProductCard from "../components/ui/ProductCard.jsx";
+import ProductTile from "../components/ui/ProductTile.jsx";
 import { PRODUCTS } from "../data/products.js";
 import { useWishlist } from "../hooks/useWishlist.jsx";
 
@@ -11,10 +11,10 @@ export default function WishlistPage({ cart, add, decrement, onAdd }) {
     <main className="wrap page-content">
       <div className="page-intro"><h1>Wishlist</h1></div>
       {products.length ? (
-        <div className="product-grid listing-grid">
+        <div className="compact-product-grid">
           {products.map((product) => (
-            <ProductCard key={product.id} product={product} qty={cart[product.id] || 0}
-              onAdd={onAdd} onMinus={decrement} onPlus={add} />
+            <ProductTile key={product.id} p={product} qty={cart[product.id] || 0}
+              onAdd={onAdd} decrement={decrement} add={add} />
           ))}
         </div>
       ) : (

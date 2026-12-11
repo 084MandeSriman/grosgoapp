@@ -3,14 +3,12 @@ import { AnimatePresence, motion } from "motion/react";
 import { Link, Navigate, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import { Check } from "lucide-react";
 import BottomNav from "./components/layout/BottomNav.jsx";
-import RouteProgress from "./components/layout/RouteProgress.jsx";
 import CategorySheet from "./components/ui/CategorySheet.jsx";
 import CartBar from "./components/layout/CartBar.jsx";
 import Footer from "./components/layout/Footer.jsx";
 import Header from "./components/layout/Header.jsx";
 import PageFrame from "./components/layout/PageFrame.jsx";
 import ScrollTop from "./components/layout/ScrollTop.jsx";
-import ScrollProgress from "./components/ui/ScrollProgress.jsx";
 import { PRODUCTS } from "./data/products.js";
 import { usePersistentCart } from "./hooks/usePersistentCart.js";
 import CartPage from "./pages/CartPage.jsx";
@@ -62,12 +60,11 @@ function App(){
  if(!user)return <div className="app-shell auth-gate"><Routes location={location}><Route path="/create-account" element={<CreateAccount onLogin={register}/>}/><Route path="*" element={<LoginPage onLogin={login}/>}/></Routes></div>;
  return <WishlistProvider key={user.id} userId={user.id}><div className={`app-shell ${scrolled?"is-scrolled":""}`}>
   <ScrollTop/>
-  {location.pathname !== "/" && <ScrollProgress/>}
-  <RouteProgress/>
   <CategorySheet cart={cart} add={add} decrement={decrement} onAdd={addFx}/>
   <Header cartCount={count} authenticated={!!user} onLogout={logout}/>
   <PageFrame><Routes location={location} key={location.pathname}>
-    <Route path="/" element={<Home cart={cart} add={add} decrement={decrement} authenticated={true} onAdd={addFx} userName={user?.name}/>}/>    <Route path="/best-sellers" element={<ProductListing key={location.search} cart={cart} add={add} decrement={decrement} onAdd={addFx}/>}/>
+    <Route path="/" element={<Home cart={cart} add={add} decrement={decrement} authenticated={true} onAdd={addFx} userName={user?.name}/>}/>    <Route path="/all-products" element={<ProductListing key={location.search} cart={cart} add={add} decrement={decrement} onAdd={addFx}/>}/>
+    <Route path="/best-sellers" element={<ProductListing key={location.search} collection="best-sellers" cart={cart} add={add} decrement={decrement} onAdd={addFx} />} />
     <Route path="/wishlist" element={<WishlistPage cart={cart} add={add} decrement={decrement} onAdd={addFx}/>}/>
     <Route path="/categories" element={<CategoriesPage/>}/>
     <Route path="/categories/:slug" element={<CategoryPage cart={cart} add={add} decrement={decrement} onAdd={addFx}/>}/>

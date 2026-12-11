@@ -2,6 +2,8 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowRight } from "lucide-react";
 import { api } from "../../api.js";
+import { CATEGORIES } from "../../data/catalog.js";
+import "./Footer.css";
 
 function StayUpdated(){
   const [email,setEmail]=useState("");const [done,setDone]=useState(false);const [err,setErr]=useState("");
@@ -14,6 +16,41 @@ function StayUpdated(){
   </form></div>;
 }
 
-export default function Footer(){
-  return <footer className="footer"><StayUpdated/><div className="wrap footer-grid"><div className="footer-brand"><Link to="/" className="brand brand-light" aria-label="GrosGo home"><span className="brand-logo-card"><img className="brand-logo" src="/logo/logo-full.png" alt="GrosGo — Freshness Delivered Daily" draggable="false"/></span></Link></div><div><h4>SHOP</h4><Link to="/best-sellers">Best Sellers</Link><Link to="/categories">All Groceries</Link><Link to="/deals">Deals & Offers</Link><Link to="/combos">Combos & Bags</Link></div><div><h4>CATEGORIES</h4>{[["Rice","rice"],["Millets & Pulses","millets"],["Oil & Ghee","oil-and-ghee"],["Spices & Masalas","spices"],["Atta & Flours","flours"]].map(([x,s])=><Link to={`/categories/${s}`} key={s}>{x}</Link>)}</div><div><h4>HELP & SUPPORT</h4><Link to="/profile">My account</Link><Link to="/tracking">Track your order</Link><a href="mailto:hello@grosgo.co.uk">hello@grosgo.co.uk</a></div></div><div className="wrap footer-bottom"><span>© 2026 GrosGo. All rights reserved.</span><span>Privacy · Terms</span></div></footer>;
+const FOOTER_CATEGORIES = ["rice", "millets", "oil-and-ghee", "spices", "flours"];
+
+export default function Footer() {
+  const categories = FOOTER_CATEGORIES.map((slug) => CATEGORIES.find((category) => category.slug === slug)).filter(Boolean);
+  return (
+    <footer className="footer store-footer">
+      <StayUpdated />
+      <div className="wrap footer-content">
+        <Link to="/" className="footer-home brand-logo-card" aria-label="GrosGo home">
+          <img className="brand-logo" src="/logo/logo-full.png" alt="GrosGo — Freshness Delivered Daily" draggable="false" />
+        </Link>
+        <nav className="footer-group" aria-labelledby="footer-shop">
+          <h2 id="footer-shop">Shop</h2>
+          <Link to="/all-products">All products</Link>
+          <Link to="/categories">Categories</Link>
+          <Link to="/deals">Deals & offers</Link>
+          <Link to="/combos">Combos & bags</Link>
+        </nav>
+        {categories.length > 0 && (
+          <nav className="footer-group" aria-labelledby="footer-categories">
+            <h2 id="footer-categories">Categories</h2>
+            {categories.map(({ slug, title }) => <Link to={`/categories/${slug}`} key={slug}>{title}</Link>)}
+          </nav>
+        )}
+        <nav className="footer-group footer-support" aria-labelledby="footer-support">
+          <h2 id="footer-support">Help & support</h2>
+          <Link to="/profile">My account</Link>
+          <Link to="/tracking">Track your order</Link>
+          <a href="mailto:hello@grosgo.co.uk">hello@grosgo.co.uk</a>
+        </nav>
+      </div>
+      <div className="wrap footer-bottom">
+        <span>© 2026 GrosGo. All rights reserved.</span>
+        <span>Privacy · Terms</span>
+      </div>
+    </footer>
+  );
 }
