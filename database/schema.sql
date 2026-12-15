@@ -25,6 +25,7 @@ CREATE TABLE IF NOT EXISTS users (
 
 -- ---------- catalogue ----------
 CREATE TABLE IF NOT EXISTS categories (
+  collection_config JSON NULL,
   id          BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   slug        VARCHAR(120) NOT NULL,
   name        VARCHAR(120) NOT NULL COMMENT 'upper-case label used on tiles, e.g. OIL AND GHEE',
@@ -50,6 +51,7 @@ CREATE TABLE IF NOT EXISTS products (
   category_id BIGINT UNSIGNED NOT NULL,
   name        VARCHAR(160) NOT NULL,
   price       DECIMAL(10,2) NOT NULL,
+  details     JSON          NULL,
   unit        VARCHAR(60)  NOT NULL DEFAULT '',
   tag         VARCHAR(80)  NOT NULL DEFAULT '',
   image       VARCHAR(500) NOT NULL DEFAULT '',
@@ -59,6 +61,7 @@ CREATE TABLE IF NOT EXISTS products (
   art_from    VARCHAR(9)   NULL,
   art_to      VARCHAR(9)   NULL,
   stock       INT          NOT NULL DEFAULT 100,
+  shop_stock  INT          NOT NULL DEFAULT 0,
   is_active   TINYINT(1)   NOT NULL DEFAULT 1,
   created_at  TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at  TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
@@ -175,6 +178,7 @@ CREATE TABLE IF NOT EXISTS orders (
   delivery_postcode VARCHAR(20) NOT NULL DEFAULT '',
   delivery_slot    VARCHAR(80)  NOT NULL DEFAULT '',
   idempotency_key  VARCHAR(80)  NULL,
+  discounts        JSON         NULL,
   created_at       TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at       TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
@@ -194,6 +198,7 @@ CREATE TABLE IF NOT EXISTS order_items (
   category   VARCHAR(120) NOT NULL DEFAULT '',
   price      DECIMAL(10,2) NOT NULL,
   qty        INT NOT NULL,
+  shop_qty   INT NOT NULL DEFAULT 0,
   PRIMARY KEY (id),
   KEY ix_oi_order (order_id),
   CONSTRAINT fk_oi_order   FOREIGN KEY (order_id)   REFERENCES orders(id)   ON DELETE CASCADE,

@@ -66,8 +66,9 @@ function App(){
     <Route path="/" element={<Home cart={cart} add={add} decrement={decrement} authenticated={true} onAdd={addFx} userName={user?.name}/>}/>    <Route path="/all-products" element={<ProductListing key={location.search} cart={cart} add={add} decrement={decrement} onAdd={addFx}/>}/>
     <Route path="/best-sellers" element={<ProductListing key={location.search} collection="best-sellers" cart={cart} add={add} decrement={decrement} onAdd={addFx} />} />
     <Route path="/wishlist" element={<WishlistPage cart={cart} add={add} decrement={decrement} onAdd={addFx}/>}/>
-    <Route path="/categories" element={<CategoriesPage/>}/>
-    <Route path="/categories/:slug" element={<CategoryPage cart={cart} add={add} decrement={decrement} onAdd={addFx}/>}/>
+    <Route path="/categories/*" element={<Navigate replace to={{ pathname: location.pathname.replace(/^\/categories/i, "/collections"), search: location.search, hash: location.hash }} />} />
+    <Route path="/collections" element={<CategoriesPage/>}/>
+    <Route path="/collections/:slug" element={<CategoryPage cart={cart} add={add} decrement={decrement} onAdd={addFx}/>}/>
     <Route path="/products/:id" element={<ProductPage cart={cart} add={add} decrement={decrement} onAdd={addFx}/>}/>
     <Route path="/deals" element={<DealsPage/>}/>
     <Route path="/deals/:slug" element={<DealPage cart={cart} add={add} decrement={decrement} onAdd={addFx}/>}/>

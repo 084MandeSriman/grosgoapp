@@ -3,11 +3,13 @@ import { Router } from "express";
 import { query } from "../db.js";
 import { parseJson } from "../utils/http.js";
 import { categoryOut, dealOut, productOut } from "../utils/serialize.js";
+import { collectionConfig, collectionProducts } from "../utils/collections.js";
 
 const r = Router();
 
 export const PRODUCT_SELECT = `
-  SELECT p.*, c.title AS c_title, c.slug AS c_slug, c.icon AS c_icon, c.tint_from AS c_tint_from, c.tint_to AS c_tint_to
+  SELECT p.*, c.title AS c_title, c.slug AS c_slug, c.icon AS c_icon, c.tint_from AS c_tint_from, c.tint_to AS c_tint_to,
+    c.is_active AS c_is_active
   FROM products p JOIN categories c ON c.id = p.category_id`;
 
 r.get("/catalog", async (_req, res) => {
@@ -28,7 +30,11 @@ r.get("/catalog", async (_req, res) => {
 
   res.set("Cache-Control", "no-cache");
   res.json({
-    categories: cats.map(categoryOut),
+    categories: cats.map((category) => {
+      const config = collectionConfig(category);
+      return { ...categoryOut(category), productIds: collectionProducts(category.id, config, prods).map((product) => product.id),
+        seoTitle: config.seoTitle, seoDescription: config.seoDescription };
+    }),
     products: prods.map(productOut),
     deals: deals.map(dealOut),
     combos: combos

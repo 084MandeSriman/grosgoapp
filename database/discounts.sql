@@ -1,0 +1,35 @@
+CREATE TABLE IF NOT EXISTS discounts (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  title VARCHAR(160) NOT NULL,
+  code VARCHAR(40) CHARACTER SET ascii COLLATE ascii_general_ci NULL UNIQUE,
+  kind ENUM('product','order','buy_get','shipping') NOT NULL,
+  enabled TINYINT(1) NOT NULL DEFAULT 1,
+  starts_at DATETIME NOT NULL,
+  ends_at DATETIME NULL,
+  config JSON NOT NULL,
+  archived_at DATETIME NULL,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS discount_redemptions (
+  discount_id BIGINT UNSIGNED NOT NULL,
+  order_id BIGINT UNSIGNED NOT NULL,
+  user_id BIGINT UNSIGNED NOT NULL,
+  amount DECIMAL(10,2) NOT NULL,
+  PRIMARY KEY (discount_id, order_id),
+  KEY ix_redemption_customer (discount_id, user_id),
+  FOREIGN KEY (discount_id) REFERENCES discounts(id) ON DELETE RESTRICT,
+  FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE CASCADE,
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS discount_activity (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  discount_id BIGINT UNSIGNED NOT NULL,
+  actor_id BIGINT UNSIGNED NOT NULL,
+  action VARCHAR(32) NOT NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  KEY ix_discount_activity (discount_id, id),
+  FOREIGN KEY (discount_id) REFERENCES discounts(id) ON DELETE CASCADE,
+  FOREIGN KEY (actor_id) REFERENCES users(id) ON DELETE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

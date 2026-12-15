@@ -1,6 +1,5 @@
 import CatTile from "../components/ui/CatTile.jsx";
-import { CATEGORIES } from "../data/catalog.js";
-import { PRODUCTS } from "../data/products.js";
+import { CATEGORIES, productsForCollection } from "../data/catalog.js";
 
 export default function CategoriesPage() {
   return (
@@ -8,7 +7,7 @@ export default function CategoriesPage() {
       <div className="cats-bento">
         {CATEGORIES.map((category, index) => (
           <CatTile key={category.slug} c={category} i={index}
-            items={PRODUCTS.filter((product) => product.category === category.match)} />
+            items={productsForCollection(category)} />
         ))}
       </div>
     </div>

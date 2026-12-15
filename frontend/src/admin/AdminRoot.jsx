@@ -5,21 +5,23 @@ import { adminApi, getAdminToken, setAdminToken, ADMIN_TOKEN_KEY, ADMIN_UNAUTH_E
 import { ToastProvider } from "./ui.jsx";
 import Dashboard from "./pages/Dashboard.jsx";
 import Products from "./pages/Products.jsx";
-import Categories from "./pages/Categories.jsx";
+import Collections from "./pages/Categories.jsx";
 import Deals from "./pages/Deals.jsx";
 import Combos from "./pages/Combos.jsx";
-import Orders from "./pages/Orders.jsx";
+import OrderWorkspace from "./pages/OrderWorkspace.jsx";
 import Customers from "./pages/Customers.jsx";
+import Discounts from "./pages/Discounts.jsx";
 import "./admin.css";
 
 const NAV = [
   { to: "/admin", label: "Dashboard", icon: LayoutDashboard, end: true },
   { to: "/admin/products", label: "Products", icon: Package },
-  { to: "/admin/categories", label: "Categories", icon: Layers },
+  { to: "/admin/collections", label: "Collections", icon: Layers },
   { to: "/admin/deals", label: "Deals", icon: Tag },
   { to: "/admin/combos", label: "Combos", icon: ShoppingBag },
   { to: "/admin/orders", label: "Orders", icon: ReceiptText },
   { to: "/admin/customers", label: "Customers", icon: Users },
+  { to: "/admin/discounts", label: "Discounts", icon: Tag },
 ];
 
 function Login({ onDone }) {
@@ -63,7 +65,8 @@ function Shell({ user, onLogout }) {
           <button className="ad-icon-btn ad-only-mobile" onClick={() => setOpen(false)} aria-label="Close menu"><X size={18} /></button>
         </div>
         <span className="ad-side-label">Manage</span>
-        <nav>{NAV.map((n) => <NavLink key={n.to} to={n.to} end={n.end} className={({ isActive }) => `ad-nav ${isActive ? "on" : ""}`}><n.icon size={19} />{n.label}</NavLink>)}</nav>
+        <nav>{NAV.map((n) => <NavLink key={n.to} to={n.to} end={n.end} className={({ isActive }) => `ad-nav ${isActive ? "on" : ""}`}><n.icon size={19} />{n.label}</NavLink>)}
+        </nav>
         <div className="ad-side-foot">
           <a className="ad-nav" href="/" target="_blank" rel="noreferrer"><ExternalLink size={19} />View store</a>
           <button className="ad-nav" onClick={onLogout}><LogOut size={19} />Sign out</button>
@@ -80,11 +83,13 @@ function Shell({ user, onLogout }) {
           <Routes>
             <Route path="/admin" element={<Dashboard />} />
             <Route path="/admin/products" element={<Products />} />
-            <Route path="/admin/categories" element={<Categories />} />
+            <Route path="/admin/categories" element={<Navigate to="/admin/collections" replace />} />
+            <Route path="/admin/collections" element={<Collections />} />
             <Route path="/admin/deals" element={<Deals />} />
             <Route path="/admin/combos" element={<Combos />} />
-            <Route path="/admin/orders" element={<Orders />} />
-            <Route path="/admin/customers" element={<Customers />} />
+            <Route path="/admin/orders/*" element={<OrderWorkspace />} />
+            <Route path="/admin/customers/*" element={<Customers />} />
+            <Route path="/admin/discounts" element={<Discounts />} />
             <Route path="*" element={<Navigate to="/admin" replace />} />
           </Routes>
         </main>
@@ -131,6 +136,11 @@ export default function AdminRoot() {
       window.removeEventListener("storage", onStorage);
     };
   }, [attempt]);
+  useEffect(() => {
+    if (state !== "error") return;
+    const retry = window.setTimeout(() => setAttempt((value) => value + 1), 3000);
+    return () => window.clearTimeout(retry);
+  }, [state, attempt]);
   const logout = () => { setAdminToken(null); setUser(null); setState("out"); };
 
   return (
@@ -141,7 +151,7 @@ export default function AdminRoot() {
             : state === "in" ? <Shell user={user} onLogout={logout} />
             : state === "error" ? <div className="ad-login"><div className="ad-login-card">
               <h1>Couldn’t restore your session</h1>
-              <p>Check your connection and try again.</p>
+              <p>Waiting for the server. Your session will retry automatically.</p>
               <button className="ad-btn primary block" onClick={() => { setState("loading"); setAttempt((value) => value + 1); }}>Try again</button>
             </div></div>
             : <Login onDone={(u) => { setUser(u); setState("in"); }} />}

@@ -120,7 +120,7 @@ export function Thumb({ image, art, icon, size = 44 }) {
 }
 
 /* ---------- image upload: click or drag & drop, with live preview ---------- */
-export function ImageUploader({ value, onChange, hint }) {
+export function ImageUploader({ value, onChange, hint, onBusyChange }) {
   const input = useRef(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
@@ -129,14 +129,15 @@ export function ImageUploader({ value, onChange, hint }) {
   useEffect(() => setBad(false), [value]);
 
   const pick = async (file) => {
-    if (!file) return;
+    if (!file || busy) return;
     setErr("");
     if (!/^image\/(jpeg|png|webp|gif)$/.test(file.type)) return setErr("Please choose a JPG, PNG, WEBP or GIF image.");
     if (file.size > 5 * 1024 * 1024) return setErr("That image is larger than 5 MB.");
     setBusy(true);
+    onBusyChange?.(true);
     try { const { url } = await uploadImage(file); onChange(url); }
     catch (e) { setErr(e.message); }
-    finally { setBusy(false); if (input.current) input.current.value = ""; }
+    finally { setBusy(false); onBusyChange?.(false); if (input.current) input.current.value = ""; }
   };
 
   return (

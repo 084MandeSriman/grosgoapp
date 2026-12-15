@@ -32,16 +32,32 @@ export default function ProductPage({ cart, add, decrement, onAdd }) {
   useEffect(() => {
     if (!product) return;
     const previousTitle = document.title;
-    document.title = `${product.name} | GrosGo`;
-    return () => { document.title = previousTitle; };
+    document.title = product.seoTitle || `${product.name} | GrosGo`;
+    const content = product.seoDescription || product.desc;
+    const existing = document.querySelector('meta[name="description"]');
+    const previousDescription = existing?.content;
+    let meta = existing;
+    if (content) {
+      if (!meta) {
+        meta = document.createElement("meta");
+        meta.name = "description";
+        document.head.append(meta);
+      }
+      meta.content = content;
+    }
+    return () => {
+      document.title = previousTitle;
+      if (content && existing) existing.content = previousDescription;
+      else if (content) meta.remove();
+    };
   }, [product]);
 
   if (!product) {
-    return <NotFound to="/categories" label="Browse aisles" />;
+    return <NotFound to="/collections" label="Browse aisles" />;
   }
 
   const category = CATEGORIES.find((item) => item.slug === product.categorySlug);
-  const categoryPath = category ? `/categories/${category.slug}` : "/categories";
+  const categoryPath = category ? `/collections/${category.slug}` : "/collections";
   const from = state?.from;
   const hasReturn = typeof from === "string" && from.startsWith("/") && !from.startsWith("//") && !isProductPath(from.split("?")[0]);
   const quantity = cart[product.id] || 0;
@@ -67,9 +83,13 @@ export default function ProductPage({ cart, add, decrement, onAdd }) {
           <Link className="product-page-category" to={categoryPath}>{product.category}</Link>
           <h1 id="product-title">{product.name}</h1>
           <div className="product-page-price-row">
-            <div><strong>{money(product.price)}</strong>{product.unit && <small> / {product.unit}</small>}</div>
+            <div><strong>{money(product.price)}</strong>{product.unit && <small> / {product.unit}</small>}
+              {product.compareAtPrice > product.price && <small> <del>{money(product.compareAtPrice)}</del></small>}
+              {product.unitPrice != null && <small className="product-page-unit-price">{money(product.unitPrice)} {product.unitPriceLabel}</small>}
+            </div>
           </div>
           {description && <p className="product-page-description">{description}</p>}
+          {product.disclosures && <p className="product-page-description"><b>Product information</b><br />{product.disclosures}</p>}
           <div className="product-page-purchase">
             {remaining > 0 && <span className="product-page-quantity-label">Quantity</span>}
             <div className="product-page-actions">

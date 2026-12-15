@@ -5,7 +5,7 @@ import { CircleUserRound, Home, LayoutGrid, ShoppingBag, Tag } from "lucide-reac
 
 const TABS = [
   { to: "/", label: "Home", Icon: Home },
-  { to: "/categories", label: "Aisles", Icon: LayoutGrid },
+  { to: "/collections", label: "Collections", Icon: LayoutGrid },
   { to: "/deals", label: "Deals", Icon: Tag },
   { to: "/cart", label: "Basket", Icon: ShoppingBag },
   { to: "/profile", label: "Account", Icon: CircleUserRound },

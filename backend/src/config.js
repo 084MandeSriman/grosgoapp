@@ -1,10 +1,11 @@
-import "dotenv/config";
+import dotenv from "dotenv";
 import crypto from "crypto";
 import path from "path";
 import { fileURLToPath } from "url";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 export const ROOT = path.resolve(__dirname, "..");
+dotenv.config({ path: [...new Set([path.join(ROOT, ".env"), path.resolve(".env")])] });
 
 const env = process.env;
 const isProd = env.NODE_ENV === "production";

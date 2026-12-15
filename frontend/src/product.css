@@ -257,3 +257,4 @@
 .home-product-card .heart-button,
 .product-page-art .heart-button { min-width: 40px; min-height: 40px; }
 .heart-button:focus-visible { outline: 2px solid #416236; outline-offset: 2px; }
+.product-page-unit-price { display: block; }

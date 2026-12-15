@@ -7,9 +7,9 @@ import "../../hero.css";
 /* To use your own banner photos: put them in public/hero/ and add  src: "/hero/banner-1.jpg"  to a slide.
    Best photo: wide, main subject (basket of vegetables) on the RIGHT side. */
 const SLIDES = [
-  { title: ["Freshness", "at Your Doorstep"], sub: ["Premium quality groceries", "for a healthier life"], cta: "Shop now", to: "/categories",
+  { title: ["Freshness", "at Your Doorstep"], sub: ["Premium quality groceries", "for a healthier life"], cta: "Shop now", to: "/collections",
     photo: "photo-1488459716781-31db52582fe9", emoji: "🧺" },
-  { title: ["Spices that feel", "like home"], sub: ["Authentic South Asian flavours,", "delivered fresh"], cta: "Explore spices", to: "/categories",
+  { title: ["Spices that feel", "like home"], sub: ["Authentic South Asian flavours,", "delivered fresh"], cta: "Explore spices", to: "/collections",
     photo: "photo-1596040033229-a9821ebd058d", emoji: "🌶️" },
   { title: ["Great value,", "every day"], sub: ["Daily deals and combos —", "save more, shop together"], cta: "Today's deals", to: "/deals",
     photo: "photo-1542838132-92c53300491e", emoji: "🛒" },

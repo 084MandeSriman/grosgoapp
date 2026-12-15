@@ -3,8 +3,7 @@ import { Link, useLocation } from "react-router-dom";
 import { ArrowRight } from "lucide-react";
 import BottomSheet from "./BottomSheet.jsx";
 import ProductTile from "./ProductTile.jsx";
-import { CATEGORIES } from "../../data/catalog.js";
-import { PRODUCTS } from "../../data/products.js";
+import { CATEGORIES, productsForCollection } from "../../data/catalog.js";
 
 /* any screen can call openCategory("rice") on phones to slide this sheet up */
 export const isPhone = () => window.matchMedia("(max-width: 760px)").matches;
@@ -23,7 +22,7 @@ export default function CategorySheet({ cart = {}, add, decrement, onAdd }) {
   useEffect(() => { setOpen(false); }, [pathname]);
 
   const cat = CATEGORIES.find((c) => c.slug === slug);
-  const items = cat ? PRODUCTS.filter((p) => p.category === cat.match) : [];
+  const items = cat ? productsForCollection(cat) : [];
 
   return (
     <BottomSheet
@@ -33,7 +32,7 @@ export default function CategorySheet({ cart = {}, add, decrement, onAdd }) {
       subtitle={cat ? `${items.length} products` : ""}
       icon={cat?.icon}
       maxHeight="82dvh"
-      footer={cat && <Link to={`/categories/${cat.slug}`} className="button button-dark full-button sh-all">See all in {cat.title} <ArrowRight size={16} /></Link>}
+      footer={cat && <Link to={`/collections/${cat.slug}`} className="button button-dark full-button sh-all">See all in {cat.title} <ArrowRight size={16} /></Link>}
     >
       <div className="compact-product-grid">
         {items.map((p) => (

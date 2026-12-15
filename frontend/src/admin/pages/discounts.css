@@ -1,0 +1,24 @@
+.discount-heading, .discount-heading > div, .discount-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.discount-heading h1 { margin: 0; }
+.discount-editor-layout { display: grid; grid-template-columns: minmax(0, 2.1fr) minmax(240px, 1fr); gap: 20px; align-items: start; }
+.discount-editor-main { display: grid; gap: 15px; min-width: 0; }
+.ad-card.discount-card { display: grid; gap: 13px; padding: clamp(16px, 2vw, 24px); }
+.discount-card h2 { margin: 0; font-size: 17px; font-weight: 800; }
+.discount-card p { margin: 0; }
+.discount-card > .ad-btn, .discount-card .ad-field > .ad-btn { justify-self: start; align-self: start; }
+.discount-check { display: flex; align-items: center; gap: 8px; }
+.discount-check input, .discount-table input, .discount-picker-items input { width: 16px; height: 16px; accent-color: #416236; }
+.discount-status { display: inline-block; padding: 4px 8px; border-radius: 7px; background: #efefe9; color: #51594c; font-weight: 700; font-size: 12px; }
+.discount-status.active { background: #e0edd8; color: #30582a; }
+.discount-status.scheduled { background: #f8eccb; color: #725b1f; }
+.discount-status.disabled { background: #f5e7e5; color: #8b4238; }
+.discount-table :is(th, td) { padding: 9px 12px; }
+.discount-code { display: block; color: #53674c; }
+.discount-types { display: grid; gap: 7px; }
+.discount-types button { display: flex; align-items: center; gap: 12px; text-align: left; padding: 13px; border: 1px solid var(--line); border-radius: 11px; color: #294623; background: #f8faf5; }
+.discount-types button:hover { background: #e9f1e3; }
+.discount-types button > span { flex: 1; }
+.discount-types small { display: block; margin-top: 3px; color: #566750; }
+.discount-picker-items { max-height: min(50vh, 420px); overflow: auto; margin-top: 10px; }
+.discount-picker-items label { display: flex; align-items: center; gap: 9px; padding: 10px 5px; border-bottom: 1px solid var(--line); }
+@media (max-width: 850px) { .discount-editor-layout { grid-template-columns: minmax(0, 1fr); } }

@@ -30,14 +30,14 @@ export default function Footer() {
         <nav className="footer-group" aria-labelledby="footer-shop">
           <h2 id="footer-shop">Shop</h2>
           <Link to="/all-products">All products</Link>
-          <Link to="/categories">Categories</Link>
+          <Link to="/collections">Collections</Link>
           <Link to="/deals">Deals & offers</Link>
           <Link to="/combos">Combos & bags</Link>
         </nav>
         {categories.length > 0 && (
           <nav className="footer-group" aria-labelledby="footer-categories">
-            <h2 id="footer-categories">Categories</h2>
-            {categories.map(({ slug, title }) => <Link to={`/categories/${slug}`} key={slug}>{title}</Link>)}
+            <h2 id="footer-categories">Collections</h2>
+            {categories.map(({ slug, title }) => <Link to={`/collections/${slug}`} key={slug}>{title}</Link>)}
           </nav>
         )}
         <nav className="footer-group footer-support" aria-labelledby="footer-support">

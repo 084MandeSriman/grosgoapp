@@ -78,6 +78,7 @@ export default function SuccessPage() {
                 <h2>Everything you picked.</h2>
                 <div className="summary-line"><span>Items subtotal</span><b>{money(order?.subtotal || 0)}</b></div>
                 <div className="summary-line"><span>Delivery</span><b>{order?.fee ? money(order.fee) : "FREE"}</b></div>
+                {order?.discounts?.map((discount, index) => <div className="summary-line" key={index}><span>{discount.title}</span><b>−{money(discount.amount)}</b></div>)}
                 <div className="summary-total"><span>Total paid (demo)</span><b>{money(order?.total || 0)}</b></div>
                 <p className="demo-note">Payment is simulated for this prototype.</p>
               </div>

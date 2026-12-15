@@ -20,7 +20,7 @@ export default function WishlistPage({ cart, add, decrement, onAdd }) {
       ) : (
         <div className="empty-state">
           <h2>Your wishlist is empty</h2>
-          <Link to="/categories" className="button button-dark">Browse categories</Link>
+          <Link to="/collections" className="button button-dark">Browse collections</Link>
         </div>
       )}
     </main>

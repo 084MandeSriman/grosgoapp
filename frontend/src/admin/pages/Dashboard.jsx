@@ -72,7 +72,7 @@ export default function Dashboard() {
         </section>
 
         <section className="ad-card">
-          <header className="ad-card-head"><h2>Products per category</h2><Link to="/admin/categories">Manage <ArrowRight size={14} /></Link></header>
+          <header className="ad-card-head"><h2>Products per category</h2><Link to="/admin/collections">Manage <ArrowRight size={14} /></Link></header>
           <div className="ad-hbars">{s.categories.map((c) => <div key={c.title}><span>{c.icon} {c.title}</span><i><u style={{ width: `${(c.products / maxCat) * 100}%` }} /></i><b>{c.products}</b></div>)}</div>
         </section>
 

@@ -12,6 +12,10 @@
     "db:setup": "node scripts/setup-db.js",
     "auth:migrate": "node scripts/migrate-auth.js",
     "uploads:migrate": "node scripts/migrate-uploads.js",
+    "orders:migrate": "node scripts/migrate-orders.js",
+    "products:migrate": "node scripts/migrate-products.js",
+    "customers:migrate": "node scripts/migrate-customers.js",
+    "discounts:migrate": "node scripts/migrate-discounts.js",
     "db:reset": "node scripts/setup-db.js --reset --yes",
     "admin:create": "node scripts/create-admin.js"
   },

@@ -1,148 +1,330 @@
-import { useCallback, useEffect, useState } from "react";
-import { Loader2, Package, Pencil, Plus, Save, Search, Trash2 } from "lucide-react";
+﻿import { useEffect, useRef, useState } from "react";
+import { CalendarDays, ChevronDown, Columns3, Download, Eye, Package, Pencil, Plus, Search, Trash2, Upload } from "lucide-react";
 import { api } from "../../api.js";
-import { Confirm, Empty, Field, ImageUploader, Modal, Pagination, Spinner, Switch, Thumb, money, useDebounced, useToast } from "../ui.jsx";
+import { Confirm, Empty, Modal, Pagination, Spinner, Thumb, money, useDebounced, useToast } from "../ui.jsx";
+import ProductForm from "./ProductForm.jsx";
+import "./products-workspace.css";
 
-const BLANK = { name: "", categoryId: "", price: "", unit: "", tag: "", image: "", stock: 100, rating: 4.5, popularity: 50, isActive: true };
+const COLUMNS = [
+  ["status", "Status"], ["inventory", "Inventory"], ["category", "Category"],
+  ["channels", "Channel"], ["catalogue", "Catalogue"], ["type", "Product type"], ["vendor", "Vendor"], ["price", "Price"],
+];
+const PAGE_SIZE = 20;
+const percent = new Intl.NumberFormat("en-GB", { style: "percent", maximumFractionDigits: 1 });
+const number = new Intl.NumberFormat("en-GB", { maximumFractionDigits: 1 });
 
-function ProductForm({ product, categories, onClose, onSaved }) {
-  const toast = useToast();
-  const [f, setF] = useState(product ? { ...BLANK, ...product, categoryId: product.categoryId } : { ...BLANK, categoryId: categories[0]?.id || "" });
+const PERIODS = [
+  ["today", "Today", "Yesterday up to the same time"],
+  ["7", "Last 7 days", "Previous 7 days"],
+  ["30", "Last 30 days", "Previous 30 days"],
+];
+
+function Summary({ data, error, period, onPeriodChange }) {
+  const picker = useRef(null);
+  const [, label, comparison] = PERIODS.find(([value]) => value === period);
+  useEffect(() => {
+    const close = (event) => {
+      if (picker.current?.open && !picker.current.contains(event.target)) picker.current.open = false;
+    };
+    document.addEventListener("pointerdown", close);
+    return () => document.removeEventListener("pointerdown", close);
+  }, []);
+
+  const current = data?.period === period ? data : null;
+  const previous = current?.previous;
+  return <section className="products-insights" aria-label={`Product performance · ${label}`}>
+    <div className="products-insights-period">
+      <details ref={picker} className="products-period-picker" onKeyDown={(event) => {
+        if (event.key === "Escape" && picker.current.open) {
+          picker.current.open = false;
+          picker.current.querySelector("summary").focus();
+        }
+      }}>
+        <summary><CalendarDays size={16} />{label}<ChevronDown size={14} /></summary>
+        <fieldset>
+          <legend className="products-period-legend">Reporting period (UTC)</legend>
+          {PERIODS.map(([value, title, description]) => <button key={value} type="button" aria-pressed={period === value}
+            onClick={() => {
+              picker.current.open = false;
+              picker.current.querySelector("summary").focus();
+              onPeriodChange(value);
+            }}>
+            <span className="products-period-indicator" aria-hidden="true" />
+            <span><strong>{title}</strong><small>Compared to {description.toLowerCase()}</small></span>
+          </button>)}
+        </fieldset>
+      </details>
+    </div>
+    {error ? <div className="ad-alert error" role="alert">{error}</div>
+      : !current ? <div className="products-insights-loading" role="status">Loading product performance…</div>
+      : <dl aria-live="polite">
+        <div><dt title="Both periods use current stock to estimate sell-through.">Estimated sell-through</dt>
+          <dd>{current.sellThrough == null ? "No inventory data" : percent.format(current.sellThrough)}</dd>
+          {previous?.sellThrough != null && <dd className="products-comparison">{comparison} · {percent.format(previous.sellThrough)}</dd>}</div>
+        <div><dt title="Current stock for products with sales, divided by their average daily sales for the selected period.">Estimated days of stock</dt>
+          <dd>{current.inventoryDays == null ? "No sales data" : number.format(current.inventoryDays)}</dd>
+          {previous?.inventoryDays != null && <dd className="products-comparison">{comparison} · {number.format(previous.inventoryDays)} days</dd>}</div>
+        <div><dt title="Revenue bands based on each product's contribution to sales.">ABC product revenue</dt>
+          <dd className="products-revenue">{current.abc ? Object.entries(current.abc).map(([key, value]) =>
+            <span key={key}><b>{key}</b> {money(value)}</span>) : "No sales data"}</dd>
+          {previous && <dd className="products-comparison">{comparison} · {money(previous.revenue)} total</dd>}</div>
+      </dl>}
+  </section>;
+}
+
+function ImportProducts({ onClose, onSaved }) {
+  const [rows, setRows] = useState(null);
+  const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState("");
-  const set = (k) => (e) => setF((x) => ({ ...x, [k]: e.target.value }));
 
-  const save = async (e) => {
-    e.preventDefault(); setErr("");
-    if (!f.name.trim()) return setErr("Please enter a product name.");
-    if (!f.categoryId) return setErr("Please choose a category.");
-    if (f.price === "" || Number(f.price) < 0) return setErr("Please enter a valid price.");
-    setBusy(true);
+  async function pick(file) {
+    setError("");
+    setRows(null);
+    if (!file) return;
     try {
-      const body = { ...f, price: Number(f.price), stock: Number(f.stock), rating: Number(f.rating), popularity: Number(f.popularity), categoryId: Number(f.categoryId) };
-      const d = product ? await api(`/admin/products/${product.id}`, { method: "PUT", body }) : await api("/admin/products", { method: "POST", body });
-      toast(product ? "Product updated" : "Product added");
-      onSaved(d.product);
-    } catch (x) { setErr(x.message); setBusy(false); }
-  };
+      if (file.size > 190 * 1024) throw new Error("Choose a JSON file under 190 KB.");
+      const contents = JSON.parse((await file.text()).replace(/^\uFEFF/, ""));
+      const products = Array.isArray(contents) ? contents : contents?.products;
+      if (!Array.isArray(products) || !products.length || products.length > 100) {
+        throw new Error("The file must contain 1 to 100 products.");
+      }
+      setRows(products);
+    } catch (error) {
+      setError(error instanceof SyntaxError ? "The file does not contain valid JSON." : error.message);
+    }
+  }
 
-  return (
-    <Modal wide title={product ? "Edit product" : "Add product"} subtitle={product ? product.name : "New items appear on the storefront straight away."} onClose={onClose}
-      footer={<><button type="button" className="ad-btn ghost" onClick={onClose}>Cancel</button>
-        <button type="submit" form="product-form" className="ad-btn primary" disabled={busy}>{busy ? <Loader2 className="ad-spin" size={16} /> : <Save size={16} />}{product ? "Save changes" : "Add product"}</button></>}>
-      <form id="product-form" onSubmit={save} className="ad-form two-col">
-        <div className="ad-form-side">
-          <span className="ad-label">Product image</span>
-          <ImageUploader value={f.image} onChange={(image) => setF((x) => ({ ...x, image }))}
-            hint={product?.art ? "This product currently shows an emoji tile. Upload a photo to replace it." : "Square photos (800×800) look best on the cards."} />
-        </div>
-        <div className="ad-form-main">
-          <div className="ad-grid">
-            <Field label="Product name *" span><input value={f.name} onChange={set("name")} placeholder="e.g. Premium Basmati Rice" maxLength={160} autoFocus /></Field>
-            <Field label="Category *">
-              <select value={f.categoryId} onChange={set("categoryId")}>
-                {categories.map((c) => <option key={c.id} value={c.id}>{c.icon} {c.title}{c.isActive ? "" : " (hidden)"}</option>)}
-              </select>
-            </Field>
-            <Field label="Price (£) *"><input type="number" min="0" step="0.01" value={f.price} onChange={set("price")} placeholder="0.00" /></Field>
-            <Field label="Unit / pack size"><input value={f.unit} onChange={set("unit")} placeholder="e.g. 1 kg, 500 ml, bunch" maxLength={60} /></Field>
-            <Field label="Badge text"><input value={f.tag} onChange={set("tag")} placeholder="e.g. BEST SELLER" maxLength={80} /></Field>
-            <Field label="Stock"><input type="number" min="0" step="1" value={f.stock} onChange={set("stock")} /></Field>
-            <Field label="Rating (0–5)"><input type="number" min="0" max="5" step="0.1" value={f.rating} onChange={set("rating")} /></Field>
-            <Field label="Popularity (0–100)" hint="Higher scores appear first when All products is sorted by popularity."><input type="number" min="0" max="100" step="1" value={f.popularity} onChange={set("popularity")} /></Field>
-            <div className="ad-field span ad-switch-row">
-              <div><b>Visible on the website</b><small>Turn off to hide this product without deleting it.</small></div>
-              <Switch checked={!!f.isActive} onChange={(v) => setF((x) => ({ ...x, isActive: v }))} label="Visible" />
-            </div>
-          </div>
-          {err && <div className="ad-alert error">{err}</div>}
-        </div>
-      </form>
-    </Modal>
-  );
+  async function submit() {
+    setBusy(true);
+    setError("");
+    try {
+      const result = await api("/admin/products/import", { method: "POST", body: { products: rows } });
+      onSaved(result.imported);
+    } catch (error) {
+      setError(error.message);
+      setBusy(false);
+    }
+  }
+
+  return <Modal title="Import products" onClose={() => { if (!busy) onClose(); }}
+    footer={<button className="ad-btn primary" disabled={!rows || busy} onClick={submit}>
+      {busy ? "Importing…" : rows ? `Import ${rows.length} products` : "Import products"}
+    </button>}>
+    <div className="ad-form">
+      <p>Import new products from a GrosGo JSON file with product names, category slugs and prices. Existing products are protected from duplicates, and imported products start hidden for review.</p>
+      <label className="ad-field"><span>Product file</span>
+        <input type="file" accept=".json,application/json" disabled={busy} onChange={(event) => pick(event.target.files?.[0])} />
+      </label>
+      {error && <p className="ad-alert error" role="alert">{error}</p>}
+    </div>
+  </Modal>;
+}
+
+function ProductCell({ column, product }) {
+  switch (column) {
+    case "status":
+      return <span className={`products-status ${product.isActive ? "is-active" : ""}`}>{product.isActive ? "Active" : "Hidden"}</span>;
+    case "inventory":
+      return <span className={product.stock <= 10 ? "products-stock-low" : ""}>
+        {product.stock === 0 ? "Out of stock" : `${product.stock} in stock`}
+      </span>;
+    case "category": return product.category;
+    case "channels": return product.isActive && product.categoryActive ? "Online store" : "—";
+    case "catalogue": return "GrosGo";
+    case "type": return product.details?.productType || "—";
+    case "vendor": return product.details?.vendor || "—";
+    case "price": return money(product.price);
+  }
 }
 
 export default function Products() {
   const toast = useToast();
-  const [cats, setCats] = useState([]);
-  const [q, setQ] = useState(""); const dq = useDebounced(q);
-  const [category, setCategory] = useState(""); const [status, setStatus] = useState("");
+  const [categories, setCategories] = useState([]);
+  const [query, setQuery] = useState("");
+  const debouncedQuery = useDebounced(query);
+  const [category, setCategory] = useState("");
+  const [status, setStatus] = useState("");
+  const [sort, setSort] = useState("newest");
   const [page, setPage] = useState(1);
   const [data, setData] = useState(null);
+  const [summary, setSummary] = useState(null);
+  const [period, setPeriod] = useState("30");
+  const [summaryError, setSummaryError] = useState("");
   const [loading, setLoading] = useState(true);
-  const [form, setForm] = useState(null); // null | {} (new) | product
-  const [del, setDel] = useState(null); const [delBusy, setDelBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [revision, setRevision] = useState(0);
+  const [selected, setSelected] = useState([]);
+  const [columns, setColumns] = useState(COLUMNS.map(([key]) => key));
+  const [form, setForm] = useState(null);
+  const [deleting, setDeleting] = useState(null);
+  const [importing, setImporting] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const selectAll = useRef(null);
+  const refresh = () => setRevision((value) => value + 1);
 
-  useEffect(() => { api("/admin/categories").then((d) => setCats(d.categories)).catch(() => {}); }, []);
-  useEffect(() => { setPage(1); }, [dq, category, status]);
+  useEffect(() => {
+    api("/admin/categories").then((result) => setCategories(result.categories)).catch((error) => toast(error.message, "error"));
+  }, [toast]);
 
-  const load = useCallback(() => {
+  useEffect(() => {
+    let active = true;
+    setSummaryError("");
+    api(`/admin/products/summary?period=${period}`).then((result) => { if (active) setSummary(result); })
+      .catch((error) => { if (active) setSummaryError(error.message); });
+    return () => { active = false; };
+  }, [period, revision]);
+
+  useEffect(() => {
+    let active = true;
     setLoading(true);
-    const p = new URLSearchParams({ page, pageSize: 12 });
-    if (dq) p.set("q", dq); if (category) p.set("category", category); if (status) p.set("status", status);
-    api(`/admin/products?${p}`).then(setData).catch((e) => toast(e.message, "error")).finally(() => setLoading(false));
-  }, [page, dq, category, status, toast]);
-  useEffect(load, [load]);
+    setError("");
+    const params = new URLSearchParams({ page, pageSize: PAGE_SIZE, q: debouncedQuery, category, status, sort });
+    api(`/admin/products?${params}`).then((result) => {
+      if (!active) return;
+      const lastPage = Math.max(1, Math.ceil(result.total / result.pageSize));
+      if (page > lastPage) setPage(lastPage);
+      else setData(result);
+    }).catch((error) => { if (active) setError(error.message); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [page, debouncedQuery, category, status, sort, revision]);
 
-  const toggle = async (p, isActive) => {
-    setData((d) => ({ ...d, items: d.items.map((x) => (x.id === p.id ? { ...x, isActive } : x)) }));
-    try { await api(`/admin/products/${p.id}`, { method: "PATCH", body: { isActive } }); toast(isActive ? "Product is now visible" : "Product hidden from the website"); }
-    catch (e) { toast(e.message, "error"); load(); }
-  };
-  const remove = async () => {
-    setDelBusy(true);
-    try { await api(`/admin/products/${del.id}`, { method: "DELETE" }); toast("Product deleted"); setDel(null); load(); }
-    catch (e) { toast(e.message, "error"); } finally { setDelBusy(false); }
-  };
+  const visible = data?.items || [];
+  const matchingSelection = visible.filter((product) => selected.includes(product.id));
+  const allSelected = !!visible.length && matchingSelection.length === visible.length;
+  useEffect(() => {
+    if (selectAll.current) selectAll.current.indeterminate = matchingSelection.length > 0 && !allSelected;
+  }, [allSelected, matchingSelection.length]);
 
-  return (
-    <>
-      <div className="ad-page-head">
-        <div><h1>Products</h1><p>Add, edit and organise everything you sell.</p></div>
-        <button className="ad-btn primary" onClick={() => setForm({})} disabled={!cats.length}><Plus size={17} />Add product</button>
+  function changeFilter(setter, value) {
+    setter(value);
+    setPage(1);
+    setSelected([]);
+  }
+
+  async function changeVisibility(isActive) {
+    setBusy(true);
+    try {
+      await api("/admin/products/visibility", { method: "PATCH", body: { ids: matchingSelection.map((p) => p.id), isActive } });
+      toast(isActive ? "Selected products made active" : "Selected products hidden");
+      setSelected([]);
+      refresh();
+    } catch (error) { toast(error.message, "error"); }
+    finally { setBusy(false); }
+  }
+
+  async function exportProducts() {
+    setBusy(true);
+    try {
+      let products = matchingSelection;
+      if (!products.length) {
+        const params = new URLSearchParams({ pageSize: 100, q: debouncedQuery, category, status, sort });
+        const result = await api(`/admin/products?${params}`);
+        products = [...result.items];
+        for (let page = 2; page <= Math.ceil(result.total / 100); page++) {
+          params.set("page", page);
+          products.push(...(await api(`/admin/products?${params}`)).items);
+        }
+      }
+      const fields = products.map(({ name, categorySlug, price, unit, tag, image, rating, popularity, stock, inventory, details, isActive }) =>
+        ({ name, categorySlug, price, unit, tag, image, rating, popularity, stock, inventory, details, isActive }));
+      const file = new Blob([JSON.stringify({ products: fields }, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(file);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "grosgo-products.json";
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (error) { toast(error.message, "error"); }
+    finally { setBusy(false); }
+  }
+
+  async function remove() {
+    setBusy(true);
+    try {
+      await api(`/admin/products/${deleting.id}`, { method: "DELETE" });
+      toast("Product deleted");
+      setSelected((current) => current.filter((id) => id !== deleting.id));
+      setDeleting(null);
+      refresh();
+    } catch (error) { toast(error.message, "error"); }
+    finally { setBusy(false); }
+  }
+
+  if (form) return <ProductForm product={form.id ? form : null} categories={categories}
+    onClose={() => setForm(null)} onSaved={() => { setForm(null); refresh(); }} />;
+
+  const displayedColumns = COLUMNS.filter(([key]) => columns.includes(key));
+  const hasFilter = debouncedQuery || category || status;
+  return <div className="products-workspace">
+    <header className="ad-page-head products-workspace-head">
+      <h1><span><Package size={22} /></span>Products</h1>
+      <div className="products-actions">
+        <a className="ad-btn ghost" href="/all-products" target="_blank" rel="noreferrer"><Eye size={16} />View store</a>
+        <button className="ad-btn ghost" disabled={busy || !categories.length} onClick={() => setImporting(true)}><Upload size={16} />Import</button>
+        <button className="ad-btn ghost" disabled={busy || loading || !data?.total} onClick={exportProducts}><Download size={16} />Export</button>
+        <button className="ad-btn primary" onClick={() => setForm({})} disabled={!categories.length}><Plus size={17} />Add product</button>
       </div>
-
-      <section className="ad-card">
-        <div className="ad-toolbar">
-          <div className="ad-search"><Search size={16} /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search products…" /></div>
-          <select value={category} onChange={(e) => setCategory(e.target.value)} aria-label="Filter by category">
-            <option value="">All categories</option>{cats.map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}
-          </select>
-          <select value={status} onChange={(e) => setStatus(e.target.value)} aria-label="Filter by status">
-            <option value="">All statuses</option><option value="active">Visible</option><option value="hidden">Hidden</option><option value="low">Low stock (≤ 10)</option>
-          </select>
-        </div>
-
-        {!data ? <Spinner /> : !data.items.length ? (
-          <Empty icon={<Package size={28} />} title="No products found" text={dq || category || status ? "Try different filters." : "Add your first product to get started."}
-            action={!dq && !category && !status && <button className="ad-btn primary" onClick={() => setForm({})}><Plus size={16} />Add product</button>} />
-        ) : (
-          <div className={`ad-table-wrap ${loading ? "busy" : ""}`}>
-            <table className="ad-table">
-              <thead><tr><th>Product</th><th>Category</th><th className="num">Price</th><th className="num">Stock</th><th>Visible</th><th className="actions" /></tr></thead>
-              <tbody>
-                {data.items.map((p) => (
-                  <tr key={p.id}>
-                    <td><div className="ad-cell-product"><Thumb image={p.image} art={p.art} /><div><b>{p.name}</b><small>{p.unit}{p.tag ? ` · ${p.tag}` : ""}</small></div></div></td>
-                    <td><span className="ad-chip">{p.category}</span></td>
-                    <td className="num"><b>{money(p.price)}</b></td>
-                    <td className="num"><span className={`ad-stock ${p.stock === 0 ? "out" : p.stock <= 10 ? "low" : ""}`}>{p.stock === 0 ? "Out of stock" : p.stock}</span></td>
-                    <td><Switch checked={p.isActive} onChange={(v) => toggle(p, v)} label={`Visible: ${p.name}`} /></td>
-                    <td className="actions">
-                      <button className="ad-icon-btn" title="Edit" aria-label={`Edit ${p.name}`} onClick={() => setForm(p)}><Pencil size={16} /></button>
-                      <button className="ad-icon-btn danger" title="Delete" aria-label={`Delete ${p.name}`} onClick={() => setDel(p)}><Trash2 size={16} /></button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-        {data && <Pagination page={data.page} pageSize={data.pageSize} total={data.total} onPage={setPage} />}
-      </section>
-
-      {form && <ProductForm product={form.id ? form : null} categories={cats} onClose={() => setForm(null)} onSaved={() => { setForm(null); load(); }} />}
-      {del && <Confirm title="Delete product?" message={`“${del.name}” will be removed from the website. Past orders keep their own copy of the item, so order history is not affected.`} busy={delBusy} onConfirm={remove} onClose={() => setDel(null)} />}
-    </>
-  );
+    </header>
+    <Summary data={summary} error={summaryError} period={period} onPeriodChange={setPeriod} />
+    <section className="ad-card products-list">
+      <div className="ad-toolbar products-toolbar">
+        <select value={status} onChange={(event) => changeFilter(setStatus, event.target.value)} aria-label="Filter by status">
+          <option value="">All statuses</option><option value="active">Active</option><option value="hidden">Hidden</option><option value="low">Low stock</option>
+        </select>
+        <label className="ad-search"><Search size={16} /><input type="search" value={query}
+          onChange={(event) => changeFilter(setQuery, event.target.value)} placeholder="Search name, SKU or barcode…" aria-label="Search products" /></label>
+        <select value={category} onChange={(event) => changeFilter(setCategory, event.target.value)} aria-label="Filter by category">
+          <option value="">All categories</option>{categories.map((row) => <option key={row.id} value={row.id}>{row.title}</option>)}
+        </select>
+        <select value={sort} onChange={(event) => changeFilter(setSort, event.target.value)} aria-label="Sort products">
+          <option value="newest">Newest first</option><option value="name">Name A–Z</option><option value="stock">Lowest stock</option>
+        </select>
+        <details className="products-column-menu">
+          <summary className="ad-btn ghost"><Columns3 size={16} />Columns <ChevronDown size={13} /></summary>
+          <div>{COLUMNS.map(([key, label]) => <label key={key}><input type="checkbox" checked={columns.includes(key)}
+            onChange={(event) => setColumns((current) => event.target.checked ? [...current, key] : current.filter((value) => value !== key))} />{label}</label>)}</div>
+        </details>
+      </div>
+      {matchingSelection.length > 0 && <div className="products-bulk">
+        <b>{matchingSelection.length} selected</b>
+        <button className="ad-btn ghost" disabled={busy || loading} onClick={() => changeVisibility(true)}>Make active</button>
+        <button className="ad-btn ghost" disabled={busy || loading} onClick={() => changeVisibility(false)}>Hide</button>
+      </div>}
+      {error ? <div className="ad-alert error" role="alert">{error} <button className="ad-btn ghost" onClick={refresh}>Retry</button></div>
+        : !data ? <Spinner />
+        : !visible.length ? <Empty icon={<Package size={28} />} title="No products found" text={hasFilter ? "Try different filters." : "Add your first product to get started."} />
+        : <div className={`ad-table-wrap ${loading ? "busy" : ""}`}>
+          <table className="ad-table products-table">
+            <thead><tr>
+              <th scope="col"><input ref={selectAll} type="checkbox" checked={allSelected} aria-label="Select all products on this page"
+                onChange={(event) => setSelected(event.target.checked ? visible.map(({ id }) => id) : [])} /></th>
+              <th scope="col">Product</th>
+              {displayedColumns.map(([key, label]) => <th key={key} scope="col">{label}</th>)}
+              <th scope="col">Actions</th>
+            </tr></thead>
+            <tbody>{visible.map((product) => <tr key={product.id} className={selected.includes(product.id) ? "is-selected" : ""}>
+              <td><input type="checkbox" checked={selected.includes(product.id)} aria-label={`Select ${product.name}`}
+                onChange={(event) => setSelected((current) => event.target.checked ? [...current, product.id] : current.filter((id) => id !== product.id))} /></td>
+              <td><div className="ad-cell-product"><Thumb image={product.image} art={product.art} size={36} />
+                <div><button className="products-name" onClick={() => setForm(product)}>{product.name}</button>
+                </div>
+              </div></td>
+              {displayedColumns.map(([key]) => <td key={key}><ProductCell column={key} product={product} /></td>)}
+              <td className="actions">
+                {product.isActive && product.categoryActive && <a className="ad-icon-btn" href={`/products/${product.id}`} target="_blank" rel="noreferrer" title="View product" aria-label={`View ${product.name}`}><Eye size={16} /></a>}
+                <button className="ad-icon-btn" title="Edit" aria-label={`Edit ${product.name}`} onClick={() => setForm(product)}><Pencil size={16} /></button>
+                <button className="ad-icon-btn danger" title="Delete" aria-label={`Delete ${product.name}`} onClick={() => setDeleting(product)}><Trash2 size={16} /></button>
+              </td>
+            </tr>)}</tbody>
+          </table>
+        </div>}
+      {data && !error && <Pagination page={data.page} pageSize={data.pageSize} total={data.total} onPage={(value) => { setSelected([]); setPage(value); }} />}
+    </section>
+    {importing && <ImportProducts onClose={() => setImporting(false)} onSaved={(count) => {
+      setImporting(false); setSelected([]); setPage(1); refresh(); toast(`${count} products imported as hidden`);
+    }} />}
+    {deleting && <Confirm title="Delete product?" message={`“${deleting.name}” will be removed from the storefront.`}
+      busy={busy} onConfirm={remove} onClose={() => { if (!busy) setDeleting(null); }} />}
+  </div>;
 }

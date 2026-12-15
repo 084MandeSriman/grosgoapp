@@ -1,6 +1,6 @@
 /* Admin API - every route here requires an admin account */
 import { Router } from "express";
-import { pool, query, queryOne } from "../db.js";
+import { pool, query, queryOne, withTransaction } from "../db.js";
 import { requireAdmin } from "../middleware/auth.js";
 import { imageUpload, saveUpload } from "../middleware/upload.js";
 import { bad, notFound, str, int, clamp, money, slugify, isHexColor, parseJson, HttpError } from "../utils/http.js";
@@ -9,11 +9,19 @@ import { PRODUCT_SELECT } from "./catalog.js";
 import { ordersWithItems } from "./orders.js";
 import adminDeals from "./admin-deals.js";
 import adminCombos from "./admin-combos.js";
+import adminOrderWorkspace from "./admin-order-workspace.js";
+import adminCustomers from "./admin-customers.js";
+import adminDiscounts from "./admin-discounts.js";
+import { productDetails } from "../utils/product-details.js";
+import { collectionConfig, collectionProducts, readCollectionConfig } from "../utils/collections.js";
 
 const r = Router();
 r.use(requireAdmin);
 r.use("/deals", adminDeals);
 r.use("/combos", adminCombos);
+r.use("/order-workspace", adminOrderWorkspace);
+r.use("/customers", adminCustomers);
+r.use("/discounts", adminDiscounts);
 
 const page = (req, def = 15) => {
   const pageSize = clamp(int(req.query.pageSize, def), 1, 100);
@@ -102,35 +110,73 @@ r.get("/categories", async (_req, res) => {
   res.json({ categories: rows.map(adminCat) });
 });
 
-r.post("/categories", async (req, res) => {
+r.get("/collections", async (_req, res) => {
+  const [categories, products] = await Promise.all([
+    query(`SELECT c.*, (SELECT COUNT(*) FROM products p WHERE p.category_id = c.id) AS product_count
+           FROM categories c ORDER BY c.sort_order, c.id`),
+    query(PRODUCT_SELECT),
+  ]);
+  res.json({ collections: categories.map((row) => {
+    const config = collectionConfig(row);
+    const productIds = collectionProducts(row.id, config, products).map((product) => product.id);
+    return { ...adminCat(row), config, productIds, assignedCount: Number(row.product_count),
+      productCount: productIds.length, updatedAt: row.updated_at };
+  }) });
+});
+
+r.get("/collections/products", async (_req, res) => {
+  const rows = await query(`${PRODUCT_SELECT} ORDER BY p.name, p.id`);
+  res.json({ products: rows.map((row) => ({ ...productOut(row), isActive: !!row.is_active && !!row.c_is_active })) });
+});
+
+r.post("/collections/preview", async (req, res) => {
+  const config = readCollectionConfig(req.body?.config);
+  const products = await query(`${PRODUCT_SELECT} ORDER BY p.name, p.id`);
+  res.json({ productIds: collectionProducts(req.body?.id, config, products).map((product) => product.id) });
+});
+
+r.patch("/collections/visibility", async (req, res) => {
+  const { ids, isActive } = req.body ?? {};
+  if (!Array.isArray(ids) || !ids.length || ids.length > 100 ||
+    ids.some((id) => !Number.isSafeInteger(id) || id <= 0) || typeof isActive !== "boolean") {
+    throw bad("Choose up to 100 collections and a visibility setting.");
+  }
+  await query("UPDATE categories SET is_active = ? WHERE id IN (?)", [isActive ? 1 : 0, ids]);
+  res.json({ ok: true });
+});
+
+r.post(["/categories", "/collections"], async (req, res) => {
   const c = readCategory(req.body);
+  const config = req.body?.config === undefined ? null : JSON.stringify(readCollectionConfig(req.body.config));
   if (!req.body?.tintFrom) { const t = CAT_COLORS[Math.floor(Math.random() * CAT_COLORS.length)]; c.tintFrom = t[0]; c.tintTo = t[1]; }
   let base = slugify(c.title), slug = base;
   for (let n = 2; await queryOne("SELECT id FROM categories WHERE slug = ?", [slug]); n++) slug = `${base}-${n}`;
   const next = await queryOne("SELECT COALESCE(MAX(sort_order),0)+1 AS n FROM categories");
   try {
     const [ins] = await pool.query(
-      `INSERT INTO categories (slug,name,title,sub,icon,image,foods,blurb,tint_from,tint_to,sort_order,is_active) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`,
-      [slug, c.name, c.title, c.sub, c.icon, c.image, c.foods, c.blurb, c.tintFrom, c.tintTo, next.n, c.isActive]);
+      `INSERT INTO categories (slug,name,title,sub,icon,image,foods,blurb,tint_from,tint_to,sort_order,is_active,collection_config) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+      [slug, c.name, c.title, c.sub, c.icon, c.image, c.foods, c.blurb, c.tintFrom, c.tintTo, next.n, c.isActive, config]);
     const row = await queryOne("SELECT *, 0 AS product_count FROM categories WHERE id = ?", [ins.insertId]);
     res.status(201).json({ category: adminCat(row) });
   } catch (e) { dupMsg(e, "A category with that name"); }
 });
 
-r.put("/categories/:id", async (req, res) => {
+r.put(["/categories/:id", "/collections/:id"], async (req, res) => {
   const id = int(req.params.id);
   const old = await queryOne("SELECT * FROM categories WHERE id = ?", [id]);
   if (!old) throw notFound("Category not found.");
   const c = readCategory(req.body, old);
+  const config = req.body?.config === undefined ? null : JSON.stringify(readCollectionConfig(req.body.config));
   try {
-    await query(`UPDATE categories SET name=?,title=?,sub=?,icon=?,image=?,foods=?,blurb=?,tint_from=?,tint_to=?,is_active=? WHERE id=?`,
-      [c.name, c.title, c.sub, c.icon, c.image, c.foods, c.blurb, c.tintFrom, c.tintTo, c.isActive, id]);
+    await query(`UPDATE categories SET name=?,title=?,sub=?,icon=?,image=?,foods=?,blurb=?,tint_from=?,tint_to=?,is_active=?,
+      collection_config=COALESCE(?, collection_config) WHERE id=?`,
+      [c.name, c.title, c.sub, c.icon, c.image, c.foods, c.blurb, c.tintFrom, c.tintTo, c.isActive, config, id]);
   } catch (e) { dupMsg(e, "A category with that name"); }
   const row = await queryOne("SELECT c.*, (SELECT COUNT(*) FROM products p WHERE p.category_id = c.id) AS product_count FROM categories c WHERE c.id = ?", [id]);
   res.json({ category: adminCat(row) });
 });
 
-r.delete("/categories/:id", async (req, res) => {
+r.delete(["/categories/:id", "/collections/:id"], async (req, res) => {
   const id = int(req.params.id);
   const old = await queryOne("SELECT * FROM categories WHERE id = ?", [id]);
   if (!old) throw notFound("Category not found.");
@@ -147,10 +193,19 @@ function readProduct(body, existing) {
   const categoryId = int(body?.categoryId ?? existing?.category_id);
   if (!categoryId) throw bad("Please choose a category.");
   const price = Number(body?.price ?? existing?.price);
-  if (!Number.isFinite(price) || price < 0 || price > 100000) throw bad("Enter a valid price.");
+  if (body?.price === "" || !Number.isFinite(price) || price < 0 || price > 100000) throw bad("Enter a valid price.");
   const rating = Number(body?.rating ?? existing?.rating ?? 4.5);
-  const stock = int(body?.stock ?? existing?.stock ?? 100, 0);
-  if (stock < 0) throw bad("Stock cannot be negative.");
+  let stock = Number(body?.stock ?? existing?.stock ?? 100);
+  let shopStock = Math.min(Number(existing?.shop_stock ?? 0), stock);
+  if (body?.inventory !== undefined) {
+    const { sutton, shop } = body.inventory ?? {};
+    if (![sutton, shop].every((quantity) => Number.isInteger(quantity) && quantity >= 0)) {
+      throw bad("Enter a whole stock quantity for each location.");
+    }
+    stock = sutton + shop;
+    shopStock = shop;
+  }
+  if (!Number.isInteger(stock) || stock < 0 || stock > 2147483647) throw bad("Enter a valid whole stock quantity.");
   return {
     name, categoryId, price: money(price),
     unit: str(body?.unit ?? existing?.unit, 60),
@@ -158,47 +213,159 @@ function readProduct(body, existing) {
     image: str(body?.image ?? existing?.image, 500),
     rating: Number.isFinite(rating) ? clamp(Math.round(rating * 10) / 10, 0, 5) : 4.5,
     popularity: clamp(int(body?.popularity ?? existing?.popularity ?? 50, 50), 0, 100),
-    stock,
+    stock, shopStock,
+    details: JSON.stringify(productDetails(body?.details, existing?.details)),
     isActive: body?.isActive === undefined ? (existing ? existing.is_active : 1) : body.isActive ? 1 : 0,
   };
 }
-const getProduct = async (id) => { const p = await queryOne(`${PRODUCT_SELECT} WHERE p.id = ?`, [id]); return p ? productOut(p) : null; };
+const adminProduct = (row) => {
+  const shop = Number(row.shop_stock ?? 0);
+  return { ...productOut(row), details: parseJson(row.details, {}), categoryActive: !!row.c_is_active,
+    inventory: { sutton: Number(row.stock) - shop, shop } };
+};
+const getProduct = async (id) => { const p = await queryOne(`${PRODUCT_SELECT} WHERE p.id = ?`, [id]); return p ? adminProduct(p) : null; };
+const productValues = (p) => [p.categoryId, p.name, p.price, p.unit, p.tag, p.image, p.rating,
+  p.popularity, p.stock, p.shopStock, p.isActive, p.details];
+const productInsert = "INSERT INTO products (category_id,name,price,unit,tag,image,rating,popularity,stock,shop_stock,is_active,details)";
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+async function summarizeProducts(start, end) {
+  const utcTimestamp = (date) => date.toISOString().slice(0, 23).replace("T", " ");
+  const rows = await query(`
+    SELECT p.id, p.stock, COALESCE(s.units, 0) AS units, COALESCE(s.revenue, 0) AS revenue
+    FROM products p
+    LEFT JOIN (
+      SELECT oi.product_id, SUM(oi.qty) AS units, SUM(oi.price * oi.qty) AS revenue
+      FROM order_items oi JOIN orders o ON o.id = oi.order_id
+      WHERE o.created_at >= ? AND o.created_at < ? AND o.status <> 'cancelled'
+      GROUP BY oi.product_id
+    ) s ON s.product_id = p.id
+    ORDER BY revenue DESC, p.id`, [utcTimestamp(start), utcTimestamp(end)]);
+  const unitsSold = rows.reduce((sum, row) => sum + Number(row.units), 0);
+  const stock = rows.reduce((sum, row) => sum + Number(row.stock), 0);
+  const sellingStock = rows.reduce((sum, row) => sum + (Number(row.units) > 0 ? Number(row.stock) : 0), 0);
+  const totalRevenue = rows.reduce((sum, row) => sum + Number(row.revenue), 0);
+  const abc = { A: 0, B: 0, C: 0 };
+  let revenueSoFar = 0;
+  for (const row of rows) {
+    const revenue = Number(row.revenue);
+    if (revenue <= 0) continue;
+    const share = revenueSoFar / totalRevenue;
+    abc[share < 0.8 ? "A" : share < 0.95 ? "B" : "C"] += revenue;
+    revenueSoFar += revenue;
+  }
+  return {
+    sellThrough: stock + unitsSold ? unitsSold / (stock + unitsSold) : null,
+    inventoryDays: unitsSold ? (sellingStock / unitsSold) * ((end - start) / DAY_MS) : null,
+    abc: totalRevenue ? abc : null,
+    revenue: totalRevenue,
+  };
+}
+
+r.get("/products/summary", async (req, res) => {
+  const period = req.query.period ?? "30";
+  if (!["today", "7", "30"].includes(period)) throw bad("Choose a valid reporting period.");
+  const now = new Date();
+  const today = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+  const start = period === "today" ? today : now.valueOf() - Number(period) * DAY_MS;
+  const previousStart = period === "today" ? today - DAY_MS : start - Number(period) * DAY_MS;
+  const previousEnd = period === "today" ? now.valueOf() - DAY_MS : start;
+  const [current, previous] = await Promise.all([
+    summarizeProducts(new Date(start), now),
+    summarizeProducts(new Date(previousStart), new Date(previousEnd)),
+  ]);
+  res.json({ ...current, period, previous });
+});
 
 r.get("/products", async (req, res) => {
   const { pageSize, page: pg, offset } = page(req, 15);
   const where = [], params = [];
-  if (req.query.q) { where.push("(p.name LIKE ? OR p.tag LIKE ?)"); params.push(like(req.query.q), like(req.query.q)); }
+  if (req.query.q) {
+    where.push(`(p.name LIKE ? OR p.tag LIKE ? OR JSON_UNQUOTE(JSON_EXTRACT(p.details, '$.sku')) LIKE ?
+      OR JSON_UNQUOTE(JSON_EXTRACT(p.details, '$.barcode')) LIKE ?)`);
+    const match = like(req.query.q);
+    params.push(match, match, match, match);
+  }
   if (req.query.category) { where.push("p.category_id = ?"); params.push(int(req.query.category)); }
   if (req.query.status === "active") where.push("p.is_active = 1");
   if (req.query.status === "hidden") where.push("p.is_active = 0");
   if (req.query.status === "low") where.push("p.stock <= 10");
   const w = where.length ? "WHERE " + where.join(" AND ") : "";
+  const order = Object.hasOwn(PRODUCT_SORT, req.query.sort) ? PRODUCT_SORT[req.query.sort] : PRODUCT_SORT.newest;
   const total = (await queryOne(`SELECT COUNT(*) AS n FROM products p ${w}`, params)).n;
-  const rows = await query(`${PRODUCT_SELECT} ${w} ORDER BY p.id DESC LIMIT ? OFFSET ?`, [...params, pageSize, offset]);
-  res.json({ items: rows.map(productOut), total, page: pg, pageSize });
+  const rows = await query(`${PRODUCT_SELECT} ${w} ORDER BY ${order} LIMIT ? OFFSET ?`, [...params, pageSize, offset]);
+  res.json({ items: rows.map(adminProduct), total, page: pg, pageSize });
+});
+
+const PRODUCT_SORT = { newest: "p.id DESC", name: "p.name ASC, p.id ASC", stock: "p.stock ASC, p.id ASC" };
+
+r.patch("/products/visibility", async (req, res) => {
+  const { ids, isActive } = req.body ?? {};
+  if (!Array.isArray(ids) || !ids.length || ids.length > 100 ||
+    ids.some((id) => !Number.isSafeInteger(id) || id <= 0) || typeof isActive !== "boolean") {
+    throw bad("Select up to 100 products and choose their visibility.");
+  }
+  await query("UPDATE products SET is_active = ? WHERE id IN (?)", [isActive ? 1 : 0, ids]);
+  res.json({ ok: true });
+});
+
+r.post("/products/import", async (req, res) => {
+  const rows = req.body?.products;
+  if (!Array.isArray(rows) || !rows.length || rows.length > 100) throw bad("Choose a file with 1 to 100 products.");
+  const count = await withTransaction(async (connection) => {
+    const [categories] = await connection.query("SELECT id, slug FROM categories ORDER BY id FOR UPDATE");
+    const categoryIds = new Map(categories.map((row) => [row.slug, row.id]));
+    const [existing] = await connection.query("SELECT category_id, name FROM products");
+    const identity = (categoryId, name) => `${categoryId}:${name.toLowerCase()}`;
+    const seen = new Set(existing.map((row) => identity(row.category_id, row.name)));
+    const values = rows.map((row, index) => {
+      try {
+        const categoryId = categoryIds.get(row?.categorySlug);
+        if (!categoryId) throw bad("Use an existing category slug.");
+        const product = readProduct({ ...row, categoryId, isActive: false, stock: row?.stock ?? 0 });
+        const key = identity(product.categoryId, product.name);
+        if (seen.has(key)) throw bad("A product with this title already exists in the category.");
+        seen.add(key);
+        return productValues(product);
+      } catch (error) {
+        if (!(error instanceof HttpError)) throw error;
+        throw bad(`Product ${index + 1}: ${error.message}`);
+      }
+    });
+    const [result] = await connection.query(`${productInsert} VALUES ?`, [values]);
+    return result.affectedRows;
+  });
+  res.status(201).json({ imported: count });
 });
 
 r.post("/products", async (req, res) => {
   const p = readProduct(req.body);
   if (!(await queryOne("SELECT id FROM categories WHERE id = ?", [p.categoryId]))) throw bad("That category does not exist.");
   const [ins] = await pool.query(
-    `INSERT INTO products (category_id,name,price,unit,tag,image,rating,popularity,stock,is_active) VALUES (?,?,?,?,?,?,?,?,?,?)`,
-    [p.categoryId, p.name, p.price, p.unit, p.tag, p.image, p.rating, p.popularity, p.stock, p.isActive]);
+    `${productInsert} VALUES (?)`, [productValues(p)]);
   res.status(201).json({ product: await getProduct(ins.insertId) });
 });
 
 r.put("/products/:id", async (req, res) => {
   const id = int(req.params.id);
-  const old = await queryOne("SELECT * FROM products WHERE id = ?", [id]);
-  if (!old) throw notFound("Product not found.");
-  const p = readProduct(req.body, old);
-  if (!(await queryOne("SELECT id FROM categories WHERE id = ?", [p.categoryId]))) throw bad("That category does not exist.");
-  // a newly chosen photo replaces the emoji tile the seeded products were using
-  const clearArt = p.image && p.image !== old.image;
-  await query(
-    `UPDATE products SET category_id=?,name=?,price=?,unit=?,tag=?,image=?,rating=?,popularity=?,stock=?,is_active=?
-     ${clearArt ? ",art_emoji=NULL,art_from=NULL,art_to=NULL" : ""} WHERE id=?`,
-    [p.categoryId, p.name, p.price, p.unit, p.tag, p.image, p.rating, p.popularity, p.stock, p.isActive, id]);
+  await withTransaction(async (connection) => {
+    const [[old]] = await connection.query("SELECT * FROM products WHERE id = ? FOR UPDATE", [id]);
+    if (!old) throw notFound("Product not found.");
+    if (req.body?.inventory && req.body.previousInventory &&
+      (req.body.previousInventory.shop !== Number(old.shop_stock) ||
+        req.body.previousInventory.sutton !== Number(old.stock) - Number(old.shop_stock))) {
+      throw new HttpError(409, "Stock changed while you were editing. Reopen the product to review the latest quantities.");
+    }
+    const p = readProduct(req.body, old);
+    const [[category]] = await connection.query("SELECT id FROM categories WHERE id = ?", [p.categoryId]);
+    if (!category) throw bad("That category does not exist.");
+    const clearArt = p.image && p.image !== old.image;
+    await connection.query(
+      `UPDATE products SET category_id=?,name=?,price=?,unit=?,tag=?,image=?,rating=?,popularity=?,stock=?,shop_stock=?,is_active=?,details=?
+       ${clearArt ? ",art_emoji=NULL,art_from=NULL,art_to=NULL" : ""} WHERE id=?`,
+      [p.categoryId, p.name, p.price, p.unit, p.tag, p.image, p.rating, p.popularity, p.stock, p.shopStock, p.isActive, p.details, id]);
+  });
   res.json({ product: await getProduct(id) });
 });
 
@@ -206,7 +373,10 @@ r.patch("/products/:id", async (req, res) => {
   const id = int(req.params.id);
   if (!(await queryOne("SELECT id FROM products WHERE id = ?", [id]))) throw notFound("Product not found.");
   if (req.body?.isActive !== undefined) await query("UPDATE products SET is_active = ? WHERE id = ?", [req.body.isActive ? 1 : 0, id]);
-  if (req.body?.stock !== undefined) await query("UPDATE products SET stock = ? WHERE id = ?", [Math.max(0, int(req.body.stock)), id]);
+  if (req.body?.stock !== undefined) {
+    const stock = clamp(int(req.body.stock), 0, 2147483647);
+    await query("UPDATE products SET shop_stock = LEAST(shop_stock, ?), stock = ? WHERE id = ?", [stock, stock, id]);
+  }
   res.json({ product: await getProduct(id) });
 });
 
@@ -221,6 +391,7 @@ r.delete("/products/:id", async (req, res) => {
 /* ---------------- orders ---------------- */
 r.get("/orders", async (req, res) => {
   const { pageSize, page: pg, offset } = page(req, 12);
+  const direction = req.query.sort === "oldest" ? "ASC" : "DESC";
   const where = [], params = [];
   if (ORDER_STATUSES.includes(req.query.status)) { where.push("o.status = ?"); params.push(req.query.status); }
   if (req.query.q) { where.push("(o.number LIKE ? OR u.name LIKE ? OR u.email LIKE ? OR o.delivery_name LIKE ?)"); const l = like(req.query.q); params.push(l, l, l, l); }
@@ -229,7 +400,7 @@ r.get("/orders", async (req, res) => {
   const rows = await query(
     `SELECT o.*, u.name AS customer_name, u.email AS customer_email,
             (SELECT COALESCE(SUM(qty),0) FROM order_items WHERE order_id = o.id) AS item_count
-     FROM orders o JOIN users u ON u.id = o.user_id ${w} ORDER BY o.created_at DESC, o.id DESC LIMIT ? OFFSET ?`,
+     FROM orders o JOIN users u ON u.id = o.user_id ${w} ORDER BY o.created_at ${direction}, o.id ${direction} LIMIT ? OFFSET ?`,
     [...params, pageSize, offset]);
   res.json({
     items: rows.map((o) => ({ ...orderOut(o), customer: o.customer_name, customerEmail: o.customer_email, itemCount: Number(o.item_count) })),
@@ -248,41 +419,26 @@ r.patch("/orders/:id/status", async (req, res) => {
   const id = int(req.params.id);
   const status = String(req.body?.status || "");
   if (!ORDER_STATUSES.includes(status)) throw bad("Unknown order status.");
-  const o = await queryOne("SELECT id,status FROM orders WHERE id = ?", [id]);
-  if (!o) throw notFound("Order not found.");
-  // cancelling puts the stock back; un-cancelling takes it out again
-  if (o.status !== "cancelled" && status === "cancelled")
-    await query("UPDATE products p JOIN order_items oi ON oi.product_id = p.id SET p.stock = p.stock + oi.qty WHERE oi.order_id = ?", [id]);
-  if (o.status === "cancelled" && status !== "cancelled")
-    await query("UPDATE products p JOIN order_items oi ON oi.product_id = p.id SET p.stock = GREATEST(0, p.stock - oi.qty) WHERE oi.order_id = ?", [id]);
-  await query("UPDATE orders SET status = ? WHERE id = ?", [status, id]);
-  res.json({ ok: true, status });
-});
-
-/* ---------------- customers ---------------- */
-r.get("/customers", async (req, res) => {
-  const { pageSize, page: pg, offset } = page(req, 15);
-  const where = ["u.role = 'customer'"], params = [];
-  if (req.query.q) { where.push("(u.name LIKE ? OR u.email LIKE ? OR u.phone LIKE ?)"); const l = like(req.query.q); params.push(l, l, l); }
-  const w = "WHERE " + where.join(" AND ");
-  const total = (await queryOne(`SELECT COUNT(*) AS n FROM users u ${w}`, params)).n;
-  const rows = await query(
-    `SELECT u.id,u.name,u.email,u.phone,u.is_active,u.created_at,
-            (SELECT COUNT(*) FROM orders o WHERE o.user_id = u.id) AS orders,
-            (SELECT COALESCE(SUM(total),0) FROM orders o WHERE o.user_id = u.id AND o.status <> 'cancelled') AS spent
-     FROM users u ${w} ORDER BY u.created_at DESC, u.id DESC LIMIT ? OFFSET ?`, [...params, pageSize, offset]);
-  res.json({
-    items: rows.map((u) => ({ id: u.id, name: u.name, email: u.email, phone: u.phone, isActive: !!u.is_active, createdAt: u.created_at, orders: Number(u.orders), spent: Number(u.spent) })),
-    total, page: pg, pageSize,
+  await withTransaction(async (conn) => {
+    const [[order]] = await conn.query("SELECT id, status FROM orders WHERE id = ? FOR UPDATE", [id]);
+    if (!order) throw notFound("Order not found.");
+    if (order.status === status) return;
+    if (status === "cancelled") {
+      await conn.query(`UPDATE products p JOIN order_items oi ON oi.product_id = p.id
+        SET p.stock = p.stock + oi.qty, p.shop_stock = p.shop_stock + oi.shop_qty WHERE oi.order_id = ?`, [id]);
+    } else if (order.status === "cancelled") {
+      const [lines] = await conn.query(`SELECT oi.qty, oi.shop_qty, p.stock, p.shop_stock FROM order_items oi
+        LEFT JOIN products p ON p.id = oi.product_id WHERE oi.order_id = ? FOR UPDATE`, [id]);
+      if (lines.some((line) => line.stock === null || line.shop_stock < line.shop_qty ||
+        line.stock - line.shop_stock < line.qty - line.shop_qty)) {
+        throw new HttpError(409, "Some order items no longer have enough stock to restore this order.");
+      }
+      await conn.query(`UPDATE products p JOIN order_items oi ON oi.product_id = p.id
+        SET p.stock = p.stock - oi.qty, p.shop_stock = p.shop_stock - oi.shop_qty WHERE oi.order_id = ?`, [id]);
+    }
+    await conn.query("UPDATE orders SET status = ? WHERE id = ?", [status, id]);
   });
-});
-
-r.patch("/customers/:id", async (req, res) => {
-  const id = int(req.params.id);
-  const u = await queryOne("SELECT id FROM users WHERE id = ? AND role = 'customer'", [id]);
-  if (!u) throw notFound("Customer not found.");
-  await query("UPDATE users SET is_active = ? WHERE id = ?", [req.body?.isActive ? 1 : 0, id]);
-  res.json({ ok: true });
+  res.json({ ok: true, status });
 });
 
 export default r;

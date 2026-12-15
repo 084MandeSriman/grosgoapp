@@ -159,3 +159,9 @@
   @keyframes swipeHint { 0%, 100% { transform: translateX(-2px); } 50% { transform: translateX(4px); } }
   @keyframes swipeNudge { 0%, 100% { transform: translateX(0); } 45% { transform: translateX(26px); } }
 }
+.payment-discount { display: grid; gap: 7px; margin-bottom: 14px; }
+.payment-discount > label { font-weight: 750; }
+.payment-discount-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.payment-discount-row input { flex: 1 1 90px; min-width: 0; min-height: 40px; border-radius: 9px; border: 1px solid var(--line); background: #fffdf6; padding: 0 10px; }
+.payment-discount-row button { min-height: 40px; padding-inline: 11px; }
+.payment-discount-saving { color: #36552d; }
