@@ -13,6 +13,7 @@ import accountRoutes from "./routes/account.js";
 import catalogRoutes from "./routes/catalog.js";
 import orderRoutes from "./routes/orders.js";
 import adminRoutes from "./routes/admin.js";
+import analyticsEvents from "./routes/analytics-events.js";
 import { HttpError } from "./utils/http.js";
 
 const app = express();
@@ -22,7 +23,7 @@ app.disable("x-powered-by");
 app.use(helmet({ crossOriginResourcePolicy: { policy: "cross-origin" }, contentSecurityPolicy: false }));
 app.use(cors({
   origin: (origin, cb) => cb(null, !origin || config.clientUrls.includes(origin)),
-  allowedHeaders: ["Content-Type", "Authorization", "Idempotency-Key"],
+  allowedHeaders: ["Content-Type", "Authorization", "Idempotency-Key", "X-Analytics-Session"],
 }));
 app.use(express.json({ limit: "200kb" }));
 
@@ -45,6 +46,7 @@ api.use(authRoutes);
 api.use(accountRoutes);
 api.use(catalogRoutes);
 api.use(orderRoutes);
+api.use(analyticsEvents);
 api.use("/admin", adminRoutes);
 api.use((_req, _res, next) => next(new HttpError(404, "Not found.")));
 app.use("/api", api);

@@ -11,6 +11,7 @@ import Combos from "./pages/Combos.jsx";
 import OrderWorkspace from "./pages/OrderWorkspace.jsx";
 import Customers from "./pages/Customers.jsx";
 import Discounts from "./pages/Discounts.jsx";
+import Analytics from "./pages/Analytics.jsx";
 import "./admin.css";
 
 const NAV = [
@@ -22,6 +23,7 @@ const NAV = [
   { to: "/admin/orders", label: "Orders", icon: ReceiptText },
   { to: "/admin/customers", label: "Customers", icon: Users },
   { to: "/admin/discounts", label: "Discounts", icon: Tag },
+  { to: "/admin/analytics", label: "Analytics", icon: LayoutDashboard },
 ];
 
 function Login({ onDone }) {
@@ -90,6 +92,7 @@ function Shell({ user, onLogout }) {
             <Route path="/admin/orders/*" element={<OrderWorkspace />} />
             <Route path="/admin/customers/*" element={<Customers />} />
             <Route path="/admin/discounts" element={<Discounts />} />
+            <Route path="/admin/analytics/*" element={<Analytics />} />
             <Route path="*" element={<Navigate to="/admin" replace />} />
           </Routes>
         </main>

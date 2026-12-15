@@ -12,7 +12,7 @@ const dir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../da
 const reset = process.argv.includes("--reset");
 if (reset && !process.argv.includes("--yes")) { console.error("Refusing to reset without --yes"); process.exit(1); }
 
-const TABLES = ["discount_activity", "discount_redemptions", "discounts", "customer_profiles", "customer_companies", "customer_segments", "order_checkout_attempts", "order_shipping_labels", "order_drafts", "order_items", "orders", "cart_items", "addresses", "user_preferences", "newsletter_subscribers", "user_auth",
+const TABLES = ["analytics_order_sessions", "analytics_sessions", "analytics_workspace", "discount_activity", "discount_redemptions", "discounts", "customer_profiles", "customer_companies", "customer_segments", "order_checkout_attempts", "order_shipping_labels", "order_drafts", "order_items", "orders", "cart_items", "addresses", "user_preferences", "newsletter_subscribers", "user_auth",
   "combo_items", "combos", "deals", "reviews", "products", "categories", "users", "uploaded_images"];
 
 let conn;
@@ -31,6 +31,7 @@ try {
   await conn.query(fs.readFileSync(path.join(dir, "orders-workspace.sql"), "utf8"));
   await conn.query(fs.readFileSync(path.join(dir, "customers-workspace.sql"), "utf8"));
   await conn.query(fs.readFileSync(path.join(dir, "discounts.sql"), "utf8"));
+  await conn.query(fs.readFileSync(path.join(dir, "analytics.sql"), "utf8"));
   console.log("✔ schema.sql applied");
   await conn.query(fs.readFileSync(path.join(dir, "seed.sql"), "utf8"));
   await conn.query(fs.readFileSync(path.join(dir, "catalog-photos.sql"), "utf8"));

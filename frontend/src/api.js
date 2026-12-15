@@ -23,9 +23,9 @@ export const setAdminToken = (token) => writeToken(ADMIN_TOKEN_KEY, token);
 const ORIGIN = (import.meta.env.VITE_ASSET_URL || (/^https?:\/\//.test(BASE) ? BASE.replace(/\/api$/, "") : "")).replace(/\/$/, "");
 export const assetUrl = (u) => (u && u.startsWith("/uploads/") ? ORIGIN + u : u || "");
 
-async function send(path, { method = "GET", body, headers, form, admin = path.startsWith("/admin/") } = {}) {
+async function send(path, { method = "GET", body, headers, form, auth = true, admin = path.startsWith("/admin/") } = {}) {
   const readSession = admin ? getAdminToken : getToken;
-  const token = readSession();
+  const token = auth ? readSession() : null;
   let res;
   try {
     res = await fetch(BASE + path, {

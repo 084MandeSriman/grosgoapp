@@ -16,6 +16,7 @@
     "products:migrate": "node scripts/migrate-products.js",
     "customers:migrate": "node scripts/migrate-customers.js",
     "discounts:migrate": "node scripts/migrate-discounts.js",
+    "analytics:migrate": "node scripts/migrate-analytics.js",
     "db:reset": "node scripts/setup-db.js --reset --yes",
     "admin:create": "node scripts/create-admin.js"
   },

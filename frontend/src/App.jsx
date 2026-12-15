@@ -33,15 +33,27 @@ import { WishlistProvider } from "./hooks/useWishlist.jsx";
 import TrackingPage from "./pages/TrackingPage.jsx";
 import { flyToCart, isProductPath } from "./utils/helpers.js";
 import { api, getToken, setToken } from "./api.js";
+import { trackStorefront } from "./data/storefrontAnalytics.js";
 
 function App(){
- const location=useLocation();const navigate=useNavigate();const {cart,add,decrement,remove,replace,count,subtotal}=usePersistentCart();
+ const location=useLocation();const navigate=useNavigate();const {cart,add: addToCart,decrement,remove,replace,count,subtotal}=usePersistentCart();
  const [user,setUser]=useState(()=>{try{return JSON.parse(localStorage.getItem("grosgo-user")||"null")}catch{return null}});
+ const add = (id, quantity = 1) => { addToCart(id, quantity); trackStorefront("cart"); };
+ useEffect(() => { trackStorefront("page", location.pathname); }, [location.pathname]);
+ useEffect(() => {
+   if (user?.id && count > 0 && ["/checkout", "/payment"].includes(location.pathname)) trackStorefront("checkout");
+ }, [user?.id, count, location.pathname]);
+ useEffect(() => {
+   const heartbeat = () => { if (document.visibilityState === "visible") trackStorefront("heartbeat"); };
+   const timer = setInterval(heartbeat, 60_000);
+   document.addEventListener("visibilitychange", heartbeat);
+   return () => { clearInterval(timer); document.removeEventListener("visibilitychange", heartbeat); };
+ }, []);
  const [scrolled,setScrolled]=useState(false);const [showTop,setShowTop]=useState(false);
  useEffect(()=>{const on=()=>{setScrolled(window.scrollY>20);setShowTop(window.scrollY>500)};on();window.addEventListener("scroll",on,{passive:true});return()=>window.removeEventListener("scroll",on)},[]);
  const [toast,setToast]=useState("");const toastTimer=useRef(null);
  const showToast=(msg)=>{setToast(msg);clearTimeout(toastTimer.current);toastTimer.current=setTimeout(()=>setToast(""),1900)};
- const addFx=(id,source,quantity = 1)=>{add(id,quantity);flyToCart(source)}; const addBundle=(items,source,name,anchor)=>{items.forEach(([id,q])=>{for(let i=0;i<q;i++)add(id)});showToast(`${name} added to your basket`);flyToCart(source,anchor)};
+ const addFx=(id,source,quantity = 1)=>{add(id,quantity);flyToCart(source)}; const addBundle=(items,source,name,anchor)=>{items.forEach(([id,q])=>addToCart(id,q));trackStorefront("cart");showToast(`${name} added to your basket`);flyToCart(source,anchor)};
  const hideBarOn=["/cart","/checkout","/payment","/success","/tracking","/login","/create-account"];
  useEffect(()=>{localStorage.setItem("grosgo-user",JSON.stringify(user))},[user]);
  const login=async(identifier,password)=>{const d=await api("/auth/login",{method:"POST",body:{identifier,password}});setToken(d.token);setUser(d.user)};

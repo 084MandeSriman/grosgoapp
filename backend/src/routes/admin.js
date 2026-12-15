@@ -12,6 +12,7 @@ import adminCombos from "./admin-combos.js";
 import adminOrderWorkspace from "./admin-order-workspace.js";
 import adminCustomers from "./admin-customers.js";
 import adminDiscounts from "./admin-discounts.js";
+import adminAnalytics from "./admin-analytics.js";
 import { productDetails } from "../utils/product-details.js";
 import { collectionConfig, collectionProducts, readCollectionConfig } from "../utils/collections.js";
 
@@ -22,6 +23,7 @@ r.use("/combos", adminCombos);
 r.use("/order-workspace", adminOrderWorkspace);
 r.use("/customers", adminCustomers);
 r.use("/discounts", adminDiscounts);
+r.use("/analytics", adminAnalytics);
 
 const page = (req, def = 15) => {
   const pageSize = clamp(int(req.query.pageSize, def), 1, 100);

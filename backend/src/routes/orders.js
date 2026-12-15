@@ -4,6 +4,7 @@ import { requireAuth } from "../middleware/auth.js";
 import { bad, notFound, str, int, clamp, money, HttpError } from "../utils/http.js";
 import { orderOut } from "../utils/serialize.js";
 import { checkoutDiscounts } from "../utils/discounts.js";
+import { validAnalyticsId } from "./analytics-events.js";
 
 const r = Router();
 
@@ -151,6 +152,11 @@ r.post("/orders", requireAuth, async (req, res) => {
 
   const created = await withTransaction(async (c) => {
     const id = await createOrder(c, uid, req.body, idem);
+    const session = req.get("x-analytics-session");
+    if (validAnalyticsId(session)) {
+      await c.query(`INSERT INTO analytics_order_sessions (order_id,session_id)
+        SELECT ?,id FROM analytics_sessions WHERE id=? AND last_seen >= UTC_TIMESTAMP() - INTERVAL 30 MINUTE`, [id, session]);
+    }
     await c.query("DELETE FROM cart_items WHERE user_id = ?", [uid]);
     return id;
   }).catch(async (error) => {
