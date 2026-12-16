@@ -1,3 +1,6 @@
+import { storeSettings } from "../utils/store-settings.js";
+import { checkoutMethods } from "../utils/payment-settings.js";
+import { loadShipping } from "../utils/shipping-store.js";
 /* public storefront catalogue - one call gives the website everything it shows */
 import { Router } from "express";
 import { query } from "../db.js";
@@ -13,7 +16,7 @@ export const PRODUCT_SELECT = `
   FROM products p JOIN categories c ON c.id = p.category_id`;
 
 r.get("/catalog", async (_req, res) => {
-  const [cats, prods, deals, combos, comboItems, reviews] = await Promise.all([
+  const [cats, prods, deals, combos, comboItems, reviews, settings, shippingProfile] = await Promise.all([
     query("SELECT * FROM categories WHERE is_active = 1 ORDER BY sort_order, id"),
     query(`${PRODUCT_SELECT} WHERE p.is_active = 1 AND c.is_active = 1 ORDER BY p.id`),
     query("SELECT * FROM deals WHERE is_active = 1 AND slug <> ? ORDER BY sort_order, id", ["under-1"]),
@@ -23,6 +26,8 @@ r.get("/catalog", async (_req, res) => {
            JOIN categories c ON c.id = p.category_id AND c.is_active = 1
            ORDER BY ci.combo_id, ci.position`),
     query("SELECT name,place,rating,text FROM reviews WHERE is_active = 1 ORDER BY sort_order, id"),
+    storeSettings(["general", "shipping", "checkout", "accounts", "privacy", "locations", "policies", "payments"]),
+    loadShipping(),
   ]);
 
   const itemsByCombo = {};
@@ -44,6 +49,15 @@ r.get("/catalog", async (_req, res) => {
       }))
       .filter((c) => c.items.length),
     reviews,
+    settings: {
+      ...settings,
+      general: { name: settings.general.name, supportEmail: settings.general.supportEmail },
+      payments: { methods: checkoutMethods(settings.payments) },
+      shipping: { ...settings.shipping, profilesEnabled: shippingProfile.config.enabled },
+      storefrontLocations: shippingProfile.config.locations.filter((row) => row.active && row.storefront).map((row) => ({
+        id: row.id, name: row.name, address: row.address, country: row.country, phone: row.addressFields?.phone || "",
+      })),
+    },
   });
 });
 

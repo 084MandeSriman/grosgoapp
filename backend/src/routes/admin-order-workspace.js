@@ -92,6 +92,9 @@ r.put("/labels/:id", async (req, res) => {
   const result = await query(`INSERT INTO order_shipping_labels (order_id)
     SELECT id FROM orders WHERE id = ? AND status <> 'cancelled'
     AND delivery_address <> '' AND delivery_postcode <> ''
+    AND (payment_method <> 'stripe' OR EXISTS (
+      SELECT 1 FROM stripe_checkouts s WHERE s.order_id=orders.id AND s.state='paid'
+    ))
     ON DUPLICATE KEY UPDATE order_id = order_shipping_labels.order_id`, [req.params.id]);
   if (!result.affectedRows && !(await queryOne("SELECT order_id FROM order_shipping_labels WHERE order_id = ?", [req.params.id]))) {
     throw new HttpError(409, "An active order with a delivery address is required.");

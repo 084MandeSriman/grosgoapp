@@ -1,3 +1,4 @@
+import { storeSettings } from "../utils/store-settings.js";
 import { Router } from "express";
 import { pool, query, queryOne, withTransaction } from "../db.js";
 import { requireAuth } from "../middleware/auth.js";
@@ -5,16 +6,28 @@ import { bad, notFound, str, int, clamp, money, HttpError } from "../utils/http.
 import { orderOut } from "../utils/serialize.js";
 import { checkoutDiscounts } from "../utils/discounts.js";
 import { validAnalyticsId } from "./analytics-events.js";
+import { checkoutMethods } from "../utils/payment-settings.js";
+import { createHmac } from "node:crypto";
+import { config } from "../config.js";
+import { calculateShipping, shippingItems } from "../utils/shipping-engine.js";
+import { loadShipping, shippingAdapters, shippingCollections } from "../utils/shipping-store.js";
 
 const r = Router();
 
 export async function ordersWithItems(where, params) {
   const orders = await query(`SELECT * FROM orders WHERE ${where} ORDER BY created_at DESC, id DESC`, params);
   if (!orders.length) return [];
-  const items = await query("SELECT * FROM order_items WHERE order_id IN (?) ORDER BY id", [orders.map((o) => o.id)]);
+  const ids = orders.map((order) => order.id);
+  const [items, payments, shipping] = await Promise.all([
+    query("SELECT * FROM order_items WHERE order_id IN (?) ORDER BY id", [ids]),
+    query("SELECT * FROM order_payments WHERE order_id IN (?)", [ids]),
+    query("SELECT * FROM order_shipping_selection WHERE order_id IN (?)", [ids]),
+  ]);
   const by = {};
   items.forEach((i) => (by[i.order_id] ||= []).push(i));
-  return orders.map((o) => orderOut(o, by[o.id] || []));
+  const paymentByOrder = new Map(payments.map((payment) => [payment.order_id, payment]));
+  const selectionByOrder = new Map(shipping.map((row) => [row.order_id, row]));
+  return orders.map((o) => orderOut(o, by[o.id] || [], paymentByOrder.get(o.id), selectionByOrder.get(o.id)));
 }
 
 r.get("/orders", requireAuth, async (req, res) => {
@@ -27,9 +40,7 @@ r.get("/orders/:number", requireAuth, async (req, res) => {
   res.json({ order: o });
 });
 
-const METHODS = ["card", "paypal", "apple"];
-const FREE_DELIVERY_FROM = 35;
-const DELIVERY_FEE = 2.5;
+
 
 r.put("/checkout-attempts/:key", requireAuth, async (req, res) => {
   const key = req.params.key;
@@ -55,7 +66,8 @@ export async function orderEstimate(items) {
   );
   if (rows.length !== entries.length) throw bad("Some products are no longer available.");
   const subtotal = money(rows.reduce((sum, row) => sum + Number(row.price) * items[row.id], 0));
-  return { total: money(subtotal + (subtotal >= FREE_DELIVERY_FROM ? 0 : DELIVERY_FEE)),
+  const { shipping } = await storeSettings(["shipping"]);
+  return { total: money(subtotal + (subtotal >= shipping.freeFrom ? 0 : shipping.fee)),
     itemCount: entries.reduce((sum, [, qty]) => sum + qty, 0) };
 }
 
@@ -82,38 +94,77 @@ async function loadCheckoutLines(dbQuery, items, lock = false) {
   return lines;
 }
 
-async function checkoutTotal(dbQuery, uid, lines, code, { lock, manual } = {}) {
+export async function checkoutTotal(dbQuery, uid, lines, code, { lock, manual, body } = {}) {
   const subtotal = money(lines.reduce((sum, line) => sum + Number(line.price) * line.qty, 0));
-  const fee = subtotal >= FREE_DELIVERY_FROM ? 0 : DELIVERY_FEE;
-  return manual ? { subtotal, fee, total: money(subtotal + fee), discounts: [] }
-    : checkoutDiscounts(dbQuery, uid, lines, fee, code, lock);
+  const { shipping } = await storeSettings(["shipping"], dbQuery);
+  let fee = subtotal >= shipping.freeFrom ? 0 : shipping.fee;
+  let selection, deliveryOptions, shippingQuote;
+  const settings = manual ? null : await loadShipping(dbQuery);
+  if (!manual && lock && body?.shippingQuote && !settings?.config.enabled) {
+    throw new HttpError(409, "Your shipping quote changed. Review delivery and try again.");
+  }
+  if (settings?.config.enabled) {
+    const source = body?.delivery ?? {};
+    const destination = {
+      country: str(source.country, 2).toUpperCase() || "GB", region: str(source.region, 45).toUpperCase(),
+      postcode: str(source.postcode, 20), address: str(source.address, 255), city: str(source.city, 120),
+      phone: str(source.phone, 40),
+    };
+    const items = shippingItems(await shippingCollections(lines, settings.config, dbQuery));
+    const result = await calculateShipping(settings.config, { items, destination }, shippingAdapters(settings.config));
+    const options = result.methods.filter(({ kind }) => kind === "digital" || kind === "pickup" || (destination.address && destination.postcode));
+    selection = options.find(({ id }) => id === body?.shippingMethod);
+    if (!lock && !selection) selection = options[0];
+    if (!selection) throw new HttpError(lock ? 409 : 400, result.reasons[0] || "No delivery method is available for this basket and address.");
+    shippingQuote = createHmac("sha256", config.jwtSecret).update(JSON.stringify([
+      settings.version, destination, items.map(({ id, qty, price }) => [id, qty, price]), selection.id, selection.price, selection.allocation,
+    ])).digest("hex");
+    if (lock && body?.shippingQuote !== shippingQuote) throw new HttpError(409, "Your shipping quote changed. Review delivery and try again.");
+    fee = selection.price / 100;
+    deliveryOptions = options.map(({ allocation, components, ...publicMethod }) => publicMethod);
+  }
+  if (manual) return { subtotal, fee, total: money(subtotal + fee), discounts: [] };
+  return { ...(await checkoutDiscounts(dbQuery, uid, lines, fee, code, lock)), selection, deliveryOptions, shippingQuote };
 }
 
 r.post("/checkout/quote", requireAuth, async (req, res) => {
   const dbQuery = pool.query.bind(pool);
   const lines = await loadCheckoutLines(dbQuery, req.body?.items);
-  const quote = await checkoutTotal(dbQuery, req.user.id, lines, req.body?.discountCode);
-  res.json({ ...quote, discounts: quote.discounts.map(({ title, code, amount }) => ({ title, code, amount })) });
+  const { selection, ...quote } = await checkoutTotal(dbQuery, req.user.id, lines, req.body?.discountCode, { body: req.body });
+  const { payments } = await storeSettings(["payments"]);
+  res.json({ ...quote, selectedShipping: selection?.id, methods: checkoutMethods(payments), discounts: quote.discounts.map(({ title, code, amount }) => ({ title, code, amount })) });
 });
 
-export async function createOrder(c, uid, body, idem, { manual = false } = {}) {
+export async function createOrder(c, uid, body, idem, { manual = false, stripe = false } = {}) {
   const d = body?.delivery || {};
   const delivery = {
     name: str(d.name, 120), phone: str(d.phone, 40), address: str(d.address, 255),
     city: str(d.city, 120) || "London", postcode: str(d.postcode, 20), slot: str(d.slot, 80),
   };
-  if (!delivery.name || !delivery.address || !delivery.postcode) throw bad("Please complete the required delivery details.");
-  const method = manual ? "manual" : METHODS.includes(body?.payment?.method) ? body.payment.method : "card";
+  if (!delivery.name) throw bad("Please enter your name.");
   const dbQuery = c.query.bind(c);
+  const { general, payments } = await storeSettings(["general", "payments"], dbQuery);
+  const selected = manual ? null : checkoutMethods(payments).find(({ id }) => id === body?.payment?.method);
+  if (!manual && !selected) throw bad("This payment method is unavailable. Choose another method.");
+  if ((selected?.kind === "stripe") !== stripe) throw bad("Start Stripe payments through Stripe Checkout.");
+  const method = selected?.id ?? "manual";
   const lines = await loadCheckoutLines(dbQuery, body?.items, true);
-  const { subtotal, fee, total, discounts } = await checkoutTotal(dbQuery, uid, lines, body?.discountCode, { lock: true, manual });
+  const { subtotal, fee, total, discounts, selection } = await checkoutTotal(dbQuery, uid, lines, body?.discountCode, { lock: true, manual, body });
+  if ((!selection || ["local", "shipping"].includes(selection.kind)) && (!delivery.address || !delivery.postcode)) {
+    throw bad("Please complete the required delivery details.");
+  }
+  if (!manual && !selection && delivery.slot) {
+    const { shipping } = await storeSettings(["shipping"], dbQuery);
+    if (!shipping.deliverySlots.includes(delivery.slot)) throw bad("This delivery window changed. Go back to delivery and select a new window.");
+  }
   if (!manual && body?.quotedTotal !== undefined && body.quotedTotal !== total) {
     throw new HttpError(409, "Your order total changed. Review the updated total and try again.");
   }
 
   let orderId = null, number = "";
+  const { orderPrefix, orderSuffix } = general;
   for (let attempt = 0; attempt < 6 && !orderId; attempt++) {
-    number = "GG-" + (100000 + Math.floor(Math.random() * 900000));
+    number = `${orderPrefix}${100000 + Math.floor(Math.random() * 900000)}${orderSuffix}`;
     try {
       const [ins] = await c.query(
         `INSERT INTO orders (number,user_id,subtotal,fee,total,payment_method,delivery_name,delivery_phone,delivery_address,delivery_city,delivery_postcode,delivery_slot,idempotency_key,discounts)
@@ -127,6 +178,21 @@ export async function createOrder(c, uid, body, idem, { manual = false } = {}) {
     }
   }
   if (!orderId) throw new HttpError(500, "Could not create the order number. Please try again.");
+  if (selected?.kind === "manual") {
+    const { name, instructions } = payments.manualMethods.find(({ id }) => id === method);
+    await c.query("INSERT INTO order_payments (order_id,method_name,instructions) VALUES (?,?,?)", [orderId, name, instructions]);
+  }
+  if (selection) {
+    const { allocation, components, ...summary } = selection;
+    await c.query("INSERT INTO order_shipping_selection (order_id,selection,pickup_status) VALUES (?,?,?)", [
+      orderId, JSON.stringify({ ...summary, country: str(d.country, 2).toUpperCase() || "GB",
+        region: str(d.region, 45).toUpperCase(), instructions: str(d.instructions, 500) }),
+      selection.kind === "pickup" ? (selection.transfer ? "transfer_required" : "placed") : null,
+    ]);
+    for (const line of lines) {
+      if (allocation?.[line.id]) line.shopQty = allocation[line.id].shop ?? 0;
+    }
+  }
   if (discounts.length) {
     await c.query("INSERT INTO discount_redemptions (discount_id,order_id,user_id,amount) VALUES ?",
       [discounts.map(({ id, amount }) => [id, orderId, uid, amount])]);
@@ -147,13 +213,14 @@ r.post("/orders", requireAuth, async (req, res) => {
   // a retried request (double click, bad network) returns the order that was already placed
   if (idem) {
     const [existing] = await ordersWithItems("user_id = ? AND idempotency_key = ?", [uid, idem]);
+    if (existing?.method === "stripe") throw new HttpError(409, "Resume the existing Stripe checkout before placing another order.");
     if (existing) return res.json({ order: existing });
   }
 
   const created = await withTransaction(async (c) => {
     const id = await createOrder(c, uid, req.body, idem);
     const session = req.get("x-analytics-session");
-    if (validAnalyticsId(session)) {
+    if (validAnalyticsId(session) && (await storeSettings(["privacy"], c.query.bind(c))).privacy.analytics) {
       await c.query(`INSERT INTO analytics_order_sessions (order_id,session_id)
         SELECT ?,id FROM analytics_sessions WHERE id=? AND last_seen >= UTC_TIMESTAMP() - INTERVAL 30 MINUTE`, [id, session]);
     }
@@ -162,6 +229,7 @@ r.post("/orders", requireAuth, async (req, res) => {
   }).catch(async (error) => {
     if (idem && error instanceof HttpError) {
       const [existing] = await ordersWithItems("user_id = ? AND idempotency_key = ?", [uid, idem]);
+      if (existing?.method === "stripe") throw new HttpError(409, "Resume the existing Stripe checkout before placing another order.");
       if (existing) return existing.id;
     }
     throw error;

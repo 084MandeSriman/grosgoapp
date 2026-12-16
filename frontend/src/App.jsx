@@ -1,3 +1,4 @@
+import { storefrontSettings, policyTitles } from "./data/storeSettings.js";
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { Link, Navigate, Route, Routes, useLocation, useNavigate } from "react-router-dom";
@@ -24,6 +25,7 @@ import Home from "./pages/Home.jsx";
 import LoginPage from "./pages/LoginPage.jsx";
 import PasswordResetPage from "./pages/PasswordResetPage.jsx";
 import PaymentPage from "./pages/PaymentPage.jsx";
+import StripeReturnPage from "./pages/StripeReturnPage.jsx";
 import ProductListing from "./pages/ProductListing.jsx";
 import ProductPage from "./pages/ProductPage.jsx";
 import ProfilePage from "./pages/ProfilePage.jsx";
@@ -31,6 +33,7 @@ import SuccessPage from "./pages/SuccessPage.jsx";
 import WishlistPage from "./pages/WishlistPage.jsx";
 import { WishlistProvider } from "./hooks/useWishlist.jsx";
 import TrackingPage from "./pages/TrackingPage.jsx";
+import StoreLocationsPage from "./pages/StoreLocationsPage.jsx";
 import { flyToCart, isProductPath } from "./utils/helpers.js";
 import { api, getToken, setToken } from "./api.js";
 import { trackStorefront } from "./data/storefrontAnalytics.js";
@@ -54,7 +57,7 @@ function App(){
  const [toast,setToast]=useState("");const toastTimer=useRef(null);
  const showToast=(msg)=>{setToast(msg);clearTimeout(toastTimer.current);toastTimer.current=setTimeout(()=>setToast(""),1900)};
  const addFx=(id,source,quantity = 1)=>{add(id,quantity);flyToCart(source)}; const addBundle=(items,source,name,anchor)=>{items.forEach(([id,q])=>addToCart(id,q));trackStorefront("cart");showToast(`${name} added to your basket`);flyToCart(source,anchor)};
- const hideBarOn=["/cart","/checkout","/payment","/success","/tracking","/login","/create-account"];
+ const hideBarOn=["/cart","/checkout","/payment","/stripe-return","/success","/tracking","/login","/create-account"];
  useEffect(()=>{localStorage.setItem("grosgo-user",JSON.stringify(user))},[user]);
  const login=async(identifier,password)=>{const d=await api("/auth/login",{method:"POST",body:{identifier,password}});setToken(d.token);setUser(d.user)};
  const register=async(name,email,phone,password)=>{const d=await api("/auth/register",{method:"POST",body:{name,email,phone,password}});setToken(d.token);setUser(d.user)};
@@ -69,7 +72,15 @@ function App(){
  if (location.pathname === "/forgot-password" || location.pathname === "/reset-password") {
    return <div className="app-shell auth-gate"><PasswordResetPage key={location.pathname} reset={location.pathname === "/reset-password"} onReset={clearSession}/></div>;
  }
- if(!user)return <div className="app-shell auth-gate"><Routes location={location}><Route path="/create-account" element={<CreateAccount onLogin={register}/>}/><Route path="*" element={<LoginPage onLogin={login}/>}/></Routes></div>;
+ const policySlug = location.pathname.match(/^\/policies\/(privacy|terms|returns)\/?$/)?.[1];
+ if (policySlug && storefrontSettings.policies[policySlug]) {
+   return <main className="wrap page-content">
+     <button className="button button-ghost" onClick={() => navigate("/")}>Back to store</button>
+     <h1>{policyTitles[policySlug]}</h1>
+     <p style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{storefrontSettings.policies[policySlug]}</p>
+   </main>;
+ }
+ if(!user)return <div className="app-shell auth-gate"><Routes location={location}><Route path="/create-account" element={storefrontSettings.accounts.registration ? <CreateAccount onLogin={register}/> : <Navigate to="/login" replace/>}/><Route path="*" element={<LoginPage onLogin={login}/>}/></Routes></div>;
  return <WishlistProvider key={user.id} userId={user.id}><div className={`app-shell ${scrolled?"is-scrolled":""}`}>
   <ScrollTop/>
   <CategorySheet cart={cart} add={add} decrement={decrement} onAdd={addFx}/>
@@ -91,8 +102,17 @@ function App(){
     <Route path="/cart" element={<CartPage cart={cart} add={add} decrement={decrement} remove={remove} subtotal={subtotal}/>}/>
     <Route path="/checkout" element={<CheckoutPage subtotal={subtotal} cart={cart}/>}/>
     <Route path="/payment" element={<PaymentPage cart={cart} subtotal={subtotal} clearCart={()=>{Object.keys(cart).forEach(k=>remove(Number(k)))}} onLogin={login}/>}/>
+    <Route path="/stripe-return" element={<StripeReturnPage onPaid={(items) => {
+      const next = { ...cart };
+      for (const item of items) {
+        next[item.id] = Math.max(0, (next[item.id] || 0) - item.qty);
+        if (!next[item.id]) delete next[item.id];
+      }
+      replace(next);
+    }} />}/>
     <Route path="/success" element={<SuccessPage/>}/>
     <Route path="/tracking" element={<TrackingPage/>}/>
+    <Route path="/store-locations" element={<StoreLocationsPage/>}/>
     <Route path="/profile" element={<ProfilePage user={user} onLogout={logout} onUserChange={setUser}/>}/>
     <Route path="*" element={<div className="wrap page-content"><h1>Page not found</h1><Link to="/">Return home</Link></div>}/>
   </Routes></PageFrame>

@@ -34,19 +34,49 @@ function OrderDetail({ id, onClose, onChanged }) {
     } catch (error) { toast(error.message, "error"); }
     finally { setBusy(false); }
   }
+  async function receivePayment() {
+    if (!window.confirm("Confirm the manual payment was received for this order.")) return;
+    setBusy(true);
+    try {
+      const { status } = await api(`/admin/orders/${id}/payment`, { method: "PATCH" });
+      setO((order) => ({ ...order, payment: { ...order.payment, status } }));
+      onChanged();
+    } catch (error) { toast(error.message, "error"); }
+    finally { setBusy(false); }
+  }
+  async function advancePickup(status) {
+    if (!window.confirm(status === "ready" ? "Confirm this order is ready at the pickup location." : "Confirm the customer collected this order.")) return;
+    setBusy(true);
+    try {
+      const { pickupStatus } = await api(`/admin/orders/${id}/pickup`, { method: "PATCH", body: { status } });
+      setO((order) => ({ ...order, shipping: { ...order.shipping, pickupStatus } }));
+      onChanged();
+    } catch (error) { toast(error.message, "error"); }
+    finally { setBusy(false); }
+  }
   return (
     <Modal wide title={o ? `Order ${o.number}` : "Order"} subtitle={o ? fmtDate(o.createdAt) : ""} onClose={onClose}>
       {!o ? <Spinner /> : (
         <div className="ad-order">
-          <div className="ad-order-status"><span>Status</span><StatusSelect value={o.status} onChange={change} disabled={busy} />{busy && <Loader2 className="ad-spin" size={16} />}
-            <button className="ad-btn ghost" disabled={busy || o.status === "cancelled"} onClick={createLabel}>Create address label</button>
+          <div className="ad-order-status"><span>Status</span><StatusSelect value={o.status} onChange={change} disabled={busy || (o.method === "stripe" && o.payment?.status !== "received")} />{busy && <Loader2 className="ad-spin" size={16} />}
+            <button className="ad-btn ghost" disabled={busy || o.status === "cancelled" || (o.method === "stripe" && o.payment?.status !== "received")} onClick={createLabel}>Create address label</button>
           </div>
           <div className="ad-order-cols">
             <div className="ad-info">
               <h4><User size={15} /> Customer</h4><p><b>{o.customer}</b><br />{o.customerEmail}</p>
               <h4><MapPin size={15} /> Deliver to</h4><p><b>{o.delivery.name}</b><br />{o.delivery.address}<br />{o.delivery.city} {o.delivery.postcode}</p>
               <h4><Phone size={15} /> Contact &amp; slot</h4><p>{o.delivery.phone || "—"}<br />{o.delivery.slot || "No slot chosen"}</p>
-              <h4><Receipt size={15} /> Payment</h4><p>{PAY[o.method] || o.method} <small>(demo checkout — no payment gateway connected)</small></p>
+              <h4><Receipt size={15} /> Payment</h4>
+              <p>{o.payment?.name || PAY[o.method] || o.method} <small>{o.payment
+                ? (o.payment.status === "received" ? "Received" : "Awaiting payment")
+                : o.method === "manual" ? "" : "Demo checkout"}</small></p>
+              {o.method !== "stripe" && o.payment?.status === "pending" && o.status !== "cancelled" && <button className="ad-btn" disabled={busy} onClick={receivePayment}>Mark payment received</button>}
+              {o.shipping && <div><h4>Fulfillment</h4><p>{o.shipping.name}{o.shipping.pickupStatus && ` · ${o.shipping.pickupStatus.replaceAll("_", " ")}`}</p>
+                {o.shipping.instructions && <p>{o.shipping.instructions}</p>}
+                {o.shipping.pickupStatus && !["cancelled"].includes(o.status) && o.shipping.pickupStatus !== "picked_up" &&
+                  <button className="ad-btn" disabled={busy} onClick={() => advancePickup(o.shipping.pickupStatus === "ready" ? "picked_up" : "ready")}>
+                    {o.shipping.pickupStatus === "ready" ? "Mark picked up" : "Mark ready for pickup"}
+                  </button>}</div>}
             </div>
             <div className="ad-lines">
               <h4>Items ({o.items.reduce((s, i) => s + i.qty, 0)})</h4>
@@ -147,10 +177,10 @@ export default function Orders({ onChanged, orderId }) {
                     <td><button type="button" className="orders-record-link">{o.number}</button></td>
                     <td><small>{fmtDate(o.createdAt)}</small></td>
                     <td><div className="ad-cell-text"><b>{o.customer}</b><small>{o.customerEmail}</small></div></td>
-                    <td>{PAY[o.method] || o.method}</td>
+                    <td>{o.payment?.name || PAY[o.method] || o.method}{o.payment && <small> · {o.payment.status === "received" ? "Received" : "Pending"}</small>}</td>
                     <td className="num">{o.itemCount}</td>
                     <td className="num"><b>{money(o.total)}</b></td>
-                    <td onClick={(e) => e.stopPropagation()}><StatusSelect value={o.status} disabled={saving === o.id} onChange={(v) => change(o, v)} /></td>
+                    <td onClick={(e) => e.stopPropagation()}><StatusSelect value={o.status} disabled={saving === o.id || (o.method === "stripe" && o.payment?.status !== "received")} onChange={(v) => change(o, v)} /></td>
                   </tr>
                 ))}
               </tbody>

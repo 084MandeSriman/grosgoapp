@@ -1,17 +1,104 @@
+import { deliveryFee, storefrontSettings } from "../data/storeSettings.js";
 import { analyticsSession } from "../data/storefrontAnalytics.js";
 import useOrderQuote from "../hooks/useOrderQuote.js";
 import useCheckoutAttempt, { clearCheckoutAttempt } from "../hooks/useCheckoutAttempt.js";
 import { useEffect, useState } from "react";
-import { AnimatePresence, motion } from "motion/react";
-import { useNavigate } from "react-router-dom";
-import { ArrowRight, CreditCard, MapPin, ShieldCheck, WalletCards, Apple } from "lucide-react";
+import { Link, useNavigate } from "react-router-dom";
+import { ArrowRight, Banknote, CreditCard, MapPin } from "lucide-react";
 import CheckoutSteps from "../components/ui/CheckoutSteps.jsx";
 import BackButton from "../components/ui/BackButton.jsx";
 import { PRODUCTS } from "../data/products.js";
 import { money } from "../utils/helpers.js";
 import { api, legacyOrder } from "../api.js";
 
-export default function PaymentPage({cart,subtotal,clearCart,onLogin}){const navigate=useNavigate();const [method,setMethod]=useState("card");const [card,setCard]=useState({number:"",name:"",expiry:"",cvv:""});const [paypalEmail,setPaypalEmail]=useState("");const [processing,setProcessing]=useState(false);const idemKey=useCheckoutAttempt(cart);const [error,setError]=useState("");const [delivery,setDelivery]=useState({name:"Guest",address:"",city:"London",postcode:""});useEffect(()=>{try{setDelivery(JSON.parse(sessionStorage.getItem("grosgo-delivery")||"{}"))}catch{}},[]);const pricing=useOrderQuote(cart);const fee=pricing.quote?.fee ?? (subtotal>=35||!subtotal?0:2.5);const total=pricing.quote?.total ?? subtotal+fee;const place=()=>{setError("");if(!pricing.quote || processing)return;if(method==="card"&&(card.number.replace(/\s/g,"").length<12||!card.name||!card.expiry||card.cvv.length<3)){setError("Complete the demo card details to continue.");return}if(method==="paypal"&&!paypalEmail.includes("@")){setError("Enter a valid PayPal email for this demo.");return}setProcessing(true);const t0=Date.now();const session=analyticsSession();api("/orders",{method:"POST",headers:{"Idempotency-Key":idemKey,...(session&&{"X-Analytics-Session":session})},body:{items:cart,delivery,payment:{method},discountCode:pricing.appliedCode,quotedTotal:pricing.quote.total}}).then(async d=>{await new Promise(r=>setTimeout(r,Math.max(0,1300-(Date.now()-t0))));sessionStorage.setItem("grosgo-order",JSON.stringify(legacyOrder(d.order)));clearCheckoutAttempt();clearCart();navigate("/success")}).catch(e=>{setError(e.message);setProcessing(false);if(e.status===409||e.status===400)pricing.retry()})};const entries=Object.entries(cart).map(([id,q])=>({p:PRODUCTS.find(p=>p.id===Number(id)),q})).filter(x=>x.p);return <div className="wrap page-content"><BackButton to="/checkout" label="Back to delivery"/><div className="page-intro compact-intro"><h1>Payment</h1></div><CheckoutSteps current={2}/><div className="payment-layout"><section className="form-panel payment-panel"><div className="panel-heading"><span>03</span><div><h2>Choose payment method</h2><p>This is a frontend demo — no real payment is taken.</p></div></div><div className="payment-methods">{[{id:"card",name:"Credit / debit card",icon:CreditCard,desc:"Visa, Mastercard and more"},{id:"paypal",name:"PayPal",icon:WalletCards,desc:"Pay with your PayPal account"},{id:"apple",name:"Apple Pay",icon:Apple,desc:"Quick, secure checkout"}].map(m=><button type="button" key={m.id} onClick={()=>setMethod(m.id)} className={`payment-method ${method===m.id?"selected":""}`}><span className="payment-method-icon"><m.icon size={20}/></span><span><b>{m.name}</b><small>{m.desc}</small></span><span className="radio-dot">{method===m.id&&<i/>}</span></button>)}</div><AnimatePresence mode="wait"><motion.div key={method} className="method-fields" initial={{opacity:0,y:10}} animate={{opacity:1,y:0}} exit={{opacity:0,y:-6}} transition={{duration:.25}}>{method==="card"?<><label>Card number<input value={card.number} onChange={e=>setCard({...card,number:e.target.value.replace(/[^\d ]/g,"").slice(0,19)})} placeholder="4242 4242 4242 4242" inputMode="numeric"/></label><label>Name on card<input value={card.name} onChange={e=>setCard({...card,name:e.target.value})} placeholder="Name as shown on card"/></label><div className="form-grid"><label>Expiry date<input value={card.expiry} onChange={e=>setCard({...card,expiry:e.target.value.slice(0,5)})} placeholder="MM/YY"/></label><label>Security code<input value={card.cvv} onChange={e=>setCard({...card,cvv:e.target.value.replace(/\D/g,"").slice(0,4)})} placeholder="CVV" inputMode="numeric"/></label></div></>:method==="paypal"?<label>PayPal email address<input type="email" value={paypalEmail} onChange={e=>setPaypalEmail(e.target.value)} placeholder="you@example.com"/></label>:<div className="apple-note"><Apple size={22}/><div><b>Apple Pay selected</b><p>In a live store, your device would confirm the payment securely. This demo simulates confirmation.</p></div></div>}</motion.div></AnimatePresence>{error&&<div className="form-error">{error}</div>}<div className="payment-secure"><ShieldCheck size={16}/><span>Your payment information is protected. Demo only — no payment gateway is connected.</span></div><button className={`button button-dark full-button place-order ${processing?"processing":""}`} disabled={processing||!pricing.quote} onClick={place}>{processing?<><span className="button-loader"/> Processing securely…</>:<>Place order · {money(total)} <ArrowRight size={16}/></>}</button></section><aside className="payment-summary"><div className="panel-heading"><span>04</span><div><h2>Order summary</h2><p>{entries.length} product types</p></div></div><div className="payment-products">{entries.map(({p,q})=><div className="payment-product" key={p.id}><img src={p.image} alt=""/><div><b>{p.name}</b><small>Qty {q} · {money(p.price)} each</small></div><strong>{money(p.price*q)}</strong></div>)}</div><form className="payment-discount" onSubmit={(event)=>{event.preventDefault();pricing.apply()}}>
+export default function PaymentPage({ cart, subtotal, clearCart }) {
+  const navigate = useNavigate();
+  const [method, setMethod] = useState(null);
+  const [shippingMethod, setShippingMethod] = useState(null);
+  const [processing, setProcessing] = useState(false);
+  const [error, setError] = useState("");
+  const [delivery, setDelivery] = useState({});
+  const idemKey = useCheckoutAttempt(cart);
+  const pricing = useOrderQuote(cart, delivery, shippingMethod);
+  const methods = pricing.quote?.methods ?? storefrontSettings.payments?.methods ?? [];
+  const deliveryOptions = pricing.quote?.deliveryOptions ?? (pricing.pending ? pricing.previousQuote?.deliveryOptions : null);
+  const selected = methods.find(({ id }) => id === method) ?? methods[0];
+  const fee = pricing.quote?.fee ?? deliveryFee(subtotal);
+  const total = pricing.quote?.total ?? subtotal + fee;
+  const entries = Object.entries(cart).map(([id, q]) => ({ p: PRODUCTS.find((product) => product.id === Number(id)), q })).filter(({ p }) => p);
+
+  useEffect(() => {
+    try { setDelivery(JSON.parse(sessionStorage.getItem("grosgo-delivery") || "{}") || {}); } catch {}
+  }, []);
+
+  async function place() {
+    if (!selected || !pricing.quote || processing) return;
+    setError("");
+    setProcessing(true);
+    try {
+      const session = analyticsSession();
+      const stripe = selected.kind === "stripe";
+      const data = await api(stripe ? "/stripe/start" : "/orders", {
+        method: "POST",
+        headers: { "Idempotency-Key": idemKey, ...(session && { "X-Analytics-Session": session }) },
+        body: { items: cart, delivery, payment: { method: selected.id },
+          discountCode: pricing.appliedCode, quotedTotal: pricing.quote.total,
+          shippingMethod: pricing.quote.selectedShipping, shippingQuote: pricing.quote.shippingQuote },
+      });
+      if (stripe) {
+        sessionStorage.setItem("grosgo-stripe-order", data.order);
+        (window.top ?? window).location.assign(data.url);
+        return;
+      }
+      sessionStorage.setItem("grosgo-order", JSON.stringify(legacyOrder(data.order)));
+      clearCheckoutAttempt();
+      clearCart();
+      navigate("/success");
+    } catch (failure) {
+      setError(failure.message);
+      setProcessing(false);
+      if ([400, 409].includes(failure.status)) pricing.retry();
+    }
+  }
+
+  return <div className="wrap page-content">
+    <BackButton to="/checkout" label="Back to delivery" />
+    <div className="page-intro compact-intro"><h1>Payment</h1></div>
+    <CheckoutSteps current={2} />
+    <div className="payment-layout">
+      <section className="form-panel payment-panel">
+        {sessionStorage.getItem("grosgo-stripe-order") && <Link className="text-link"
+          to={`/stripe-return?order=${encodeURIComponent(sessionStorage.getItem("grosgo-stripe-order"))}`}>Resume Stripe test checkout</Link>}
+        {deliveryOptions && <fieldset className="method-fields">
+          <legend>Delivery options</legend>
+          {deliveryOptions.map((option) => <label key={option.id}>
+            <span><input type="radio" name="shipping-option" checked={(pricing.quote?.selectedShipping ?? shippingMethod) === option.id}
+              disabled={processing} onChange={() => setShippingMethod(option.id)} /> {option.name} · {money(option.price / 100)}</span>
+            {option.estimate && <small>Estimated {option.estimate.earliest} to {option.estimate.latest}</small>}
+            {option.details && <small>{option.details}</small>}
+          </label>)}
+        </fieldset>}
+        <div className="panel-heading"><span>03</span><div><h2>Choose payment method</h2></div></div>
+        <div className="payment-methods">
+          {methods.map((option) => {
+            const Icon = option.kind === "manual" ? Banknote : CreditCard;
+            return <button type="button" key={option.id} disabled={processing} aria-pressed={selected?.id === option.id}
+              onClick={() => setMethod(option.id)} className={selected?.id === option.id ? "payment-method selected" : "payment-method"}>
+              <span className="payment-method-icon"><Icon size={20} /></span>
+              <span><b>{option.name}</b><small>{option.kind === "stripe" ? "Continue to Stripe’s hosted test page" :
+                option.kind === "demo" ? "Demo · no charge" : option.details || "Pay outside checkout"}</small></span>
+              <span className="radio-dot">{selected?.id === option.id && <i />}</span>
+            </button>;
+          })}
+        </div>
+        {pricing.quote && !methods.length && <p role="status">No payment methods are currently available. Please try again later.</p>}
+        {selected?.kind === "manual" && <p>Payment instructions will appear after you place your order.</p>}
+        {error && <div className="form-error" role="alert">{error}</div>}
+        <button className="button button-dark full-button place-order" disabled={processing || !pricing.quote || !selected} onClick={place}>
+          {processing ? "Processing…" : <>{selected?.kind === "stripe" ? "Continue to Stripe" : "Place order"} · {money(total)} <ArrowRight size={16} /></>}
+        </button>
+      </section>
+      <aside className="payment-summary"><div className="panel-heading"><span>04</span><div><h2>Order summary</h2><p>{entries.length} product types</p></div></div><div className="payment-products">{entries.map(({p,q})=><div className="payment-product" key={p.id}><img src={p.image} alt=""/><div><b>{p.name}</b><small>Qty {q} · {money(p.price)} each</small></div><strong>{money(p.price*q)}</strong></div>)}</div><form className="payment-discount" onSubmit={(event)=>{event.preventDefault();pricing.apply()}}>
   <label htmlFor="discount-code">Discount code</label>
   <div className="payment-discount-row">
     <input id="discount-code" value={pricing.code} maxLength={40} onChange={(event)=>pricing.setCode(event.target.value)} disabled={processing} />

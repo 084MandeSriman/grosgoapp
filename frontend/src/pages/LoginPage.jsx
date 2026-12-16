@@ -1,3 +1,4 @@
+import { storefrontSettings } from "../data/storeSettings.js";
 import { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { ArrowRight, Eye, EyeOff, LockKeyhole, Mail } from "lucide-react";
@@ -65,7 +66,7 @@ export default function LoginPage({ onLogin }) {
         <Link className="al-forgot al-i" style={i(5)} to="/forgot-password">Forgot password?</Link>
         <button className="al-btn primary al-i" style={i(6)} type="submit" disabled={busy}>{busy ? "Signing in…" : "Sign in"} <ArrowRight size={17} /></button>
         <div className="al-or al-i" style={i(7)}>New to GrosGo?</div>
-        <Link className="al-btn ghost al-i" style={i(8)} to="/create-account">Create an account</Link>
+        {storefrontSettings.accounts.registration && <Link className="al-btn ghost al-i" style={i(8)} to="/create-account">Create an account</Link>}
       </form>
     </div>
   );

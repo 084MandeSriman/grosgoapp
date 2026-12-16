@@ -1,3 +1,4 @@
+import { storefrontSettings } from "./storeSettings.js";
 /* Loads the catalogue from the API and pours it into the shared arrays the pages already use. */
 import { api, assetUrl } from "../api.js";
 import { PRODUCTS, ART } from "./products.js";
@@ -7,6 +8,7 @@ const swap = (target, items) => target.splice(0, target.length, ...items);
 
 export async function loadCatalog() {
   const d = await api("/catalog");
+  Object.assign(storefrontSettings, d.settings);
 
   swap(CATEGORIES, d.categories.map((c) => ({ ...c, image: assetUrl(c.image) })));
   Object.keys(CAT_TINT).forEach((k) => delete CAT_TINT[k]);

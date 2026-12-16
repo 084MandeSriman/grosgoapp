@@ -5,7 +5,9 @@
   "description": "GrosGo REST API - Express + MySQL (Aiven)",
   "type": "module",
   "main": "src/server.js",
-  "engines": { "node": ">=18" },
+  "engines": {
+    "node": ">=18"
+  },
   "scripts": {
     "start": "node src/server.js",
     "dev": "node --watch src/server.js",
@@ -17,6 +19,14 @@
     "customers:migrate": "node scripts/migrate-customers.js",
     "discounts:migrate": "node scripts/migrate-discounts.js",
     "analytics:migrate": "node scripts/migrate-analytics.js",
+    "settings:migrate": "node scripts/migrate-settings.js",
+    "admin-users:migrate": "node scripts/migrate-admin-users.js",
+    "payments:migrate": "node scripts/migrate-payments.js",
+    "stripe:migrate": "node scripts/migrate-stripe.js",
+    "stripe:test": "node --test test/stripe.test.js",
+    "shipping:migrate": "node scripts/migrate-shipping.js",
+    "shipping:test": "node --test test/shipping.test.js",
+    "shipping:test:integration": "node --test test/shipping.integration.js",
     "db:reset": "node scripts/setup-db.js --reset --yes",
     "admin:create": "node scripts/create-admin.js"
   },
@@ -29,6 +39,7 @@
     "helmet": "^8.0.0",
     "jsonwebtoken": "^9.0.2",
     "multer": "^2.0.2",
-    "mysql2": "^3.11.3"
+    "mysql2": "^3.11.3",
+    "stripe": "^23.3.0"
   }
 }

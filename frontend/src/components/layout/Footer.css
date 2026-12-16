@@ -63,6 +63,7 @@
   outline-offset: 4px;
 }
 
+.store-footer .footer-bottom nav { display: flex; flex-wrap: wrap; gap: 8px 14px; }
 .store-footer .footer-bottom {
   justify-content: space-between;
   padding-block: 14px;

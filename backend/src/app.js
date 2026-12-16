@@ -15,6 +15,7 @@ import orderRoutes from "./routes/orders.js";
 import adminRoutes from "./routes/admin.js";
 import analyticsEvents from "./routes/analytics-events.js";
 import { HttpError } from "./utils/http.js";
+import stripeRoutes, { stripeWebhook } from "./routes/stripe-checkout.js";
 
 const app = express();
 app.set("trust proxy", 1);
@@ -25,6 +26,7 @@ app.use(cors({
   origin: (origin, cb) => cb(null, !origin || config.clientUrls.includes(origin)),
   allowedHeaders: ["Content-Type", "Authorization", "Idempotency-Key", "X-Analytics-Session"],
 }));
+app.post("/api/stripe/webhook", express.raw({ type: "application/json", limit: "200kb" }), stripeWebhook);
 app.use(express.json({ limit: "200kb" }));
 
 /* uploaded product / category images */
@@ -46,6 +48,7 @@ api.use(authRoutes);
 api.use(accountRoutes);
 api.use(catalogRoutes);
 api.use(orderRoutes);
+api.use(stripeRoutes);
 api.use(analyticsEvents);
 api.use("/admin", adminRoutes);
 api.use((_req, _res, next) => next(new HttpError(404, "Not found.")));

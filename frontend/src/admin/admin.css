@@ -25,7 +25,7 @@ html,body{margin:0;padding:0}
 .ad-side-top{display:flex;align-items:center;justify-content:space-between;padding:6px 8px 18px}
 .ad-side-top img{height:40px;background:#fffaf0;border-radius:12px;padding:5px 10px}
 .ad-side-label{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:#9fbd96;padding:6px 12px 8px;font-weight:700}
-.ad-side nav{display:flex;flex-direction:column;gap:3px}
+.ad-side nav{display:flex;flex-direction:column;gap:3px;overflow-y:auto;min-height:0}
 .ad-nav{display:flex;align-items:center;gap:12px;width:100%;padding:11px 14px;border-radius:12px;border:0;background:transparent;color:#d8e8d0;font-weight:600;font-size:14.5px;text-align:left;transition:.18s}
 .ad-nav:hover{background:rgba(255,255,255,.09);color:#fff}
 .ad-nav.on{background:#fff7e3;color:var(--g800);box-shadow:0 4px 14px rgba(0,0,0,.18)}

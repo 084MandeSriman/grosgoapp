@@ -1,4 +1,5 @@
 import { api } from "../api.js";
+import { storefrontSettings } from "./storeSettings.js";
 
 const KEY = "grosgo-analytics-session";
 const local = /^(localhost|127(?:\.\d+){3}|\[?::1\]?|0\.0\.0\.0|.+\.localhost)$/i;
@@ -6,7 +7,8 @@ let handle;
 let queue = Promise.resolve();
 
 function enabled() {
-  return !local.test(location.hostname) && navigator.doNotTrack !== "1" && navigator.globalPrivacyControl !== true;
+  return storefrontSettings.privacy.analytics && !local.test(location.hostname)
+    && navigator.doNotTrack !== "1" && navigator.globalPrivacyControl !== true;
 }
 
 export function analyticsSession() {

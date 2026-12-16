@@ -79,22 +79,26 @@ export default function SuccessPage() {
                 <div className="summary-line"><span>Items subtotal</span><b>{money(order?.subtotal || 0)}</b></div>
                 <div className="summary-line"><span>Delivery</span><b>{order?.fee ? money(order.fee) : "FREE"}</b></div>
                 {order?.discounts?.map((discount, index) => <div className="summary-line" key={index}><span>{discount.title}</span><b>−{money(discount.amount)}</b></div>)}
-                <div className="summary-total"><span>Total paid (demo)</span><b>{money(order?.total || 0)}</b></div>
-                <p className="demo-note">Payment is simulated for this prototype.</p>
+                <div className="summary-total"><span>{order?.method === "stripe" ? "Test payment confirmed" : order?.payment ? "Total due" : "Order total (demo)"}</span><b>{money(order?.total || 0)}</b></div>
+                {order?.payment ? <div><strong>{order.payment.name}</strong><p style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{order.payment.instructions}</p></div>
+                  : <p className="demo-note">Demo order. No payment was taken.</p>}
               </div>
             </Reveal>
             <Reveal delay={0.08}>
               <div className="success-card address-card">
-                <span className="eyebrow">SHIPPING ADDRESS</span>
-                <h2><MapPin size={19} /> {order?.delivery?.name || "Your delivery"}</h2>
-                <p>{order?.delivery?.address || "Address provided at checkout"}<br />{order?.delivery?.city || "London"} {order?.delivery?.postcode || ""}</p>
-                <div className="delivery-window"><Clock3 size={17} /><div><b>{order?.delivery?.slot || "Tomorrow, 10am – 12pm"}</b><small>Estimated delivery window</small></div></div>
+                <span className="eyebrow">{order?.shipping?.kind === "pickup" ? "PICKUP LOCATION" : "FULFILLMENT"}</span>
+                <h2><MapPin size={19} /> {order?.shipping?.name || order?.delivery?.name || "Your delivery"}</h2>
+                {order?.shipping?.kind === "pickup" ? <p>{order.shipping.address}</p> : order?.shipping?.kind !== "digital" &&
+                  <p>{order?.delivery?.address || "Address provided at checkout"}<br />{order?.delivery?.city || "London"} {order?.delivery?.postcode || ""}</p>}
+                {order?.shipping?.details && <p style={{ whiteSpace: "pre-wrap" }}>{order.shipping.details}</p>}
+                {order?.shipping?.estimate ? <div className="delivery-window"><Clock3 size={17} /><div><b>{order.shipping.estimate.earliest} to {order.shipping.estimate.latest}</b><small>Estimated dates</small></div></div> :
+                  !order?.shipping && order?.delivery?.slot && <div className="delivery-window"><Clock3 size={17} /><div><b>{order.delivery.slot}</b><small>Estimated delivery window</small></div></div>}
               </div>
             </Reveal>
           </div>
 
           <div className="success-actions">
-            <Link to="/tracking" className="button button-dark">Track your order <ArrowRight size={16} /></Link>
+            <Link to={order?.number ? `/tracking?order=${encodeURIComponent(order.number)}` : "/tracking"} className="button button-dark">Track your order <ArrowRight size={16} /></Link>
             <button className="button button-outline" onClick={() => navigate("/")}>Continue shopping <ArrowRight size={16} /></button>
           </div>
           <p className="support-line">Have questions about your order? <a href="mailto:hello@grosgo.co.uk">Contact customer support</a></p>

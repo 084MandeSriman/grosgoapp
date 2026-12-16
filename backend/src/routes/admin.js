@@ -13,6 +13,7 @@ import adminOrderWorkspace from "./admin-order-workspace.js";
 import adminCustomers from "./admin-customers.js";
 import adminDiscounts from "./admin-discounts.js";
 import adminAnalytics from "./admin-analytics.js";
+import adminSettings from "./admin-settings.js";
 import { productDetails } from "../utils/product-details.js";
 import { collectionConfig, collectionProducts, readCollectionConfig } from "../utils/collections.js";
 
@@ -24,6 +25,7 @@ r.use("/order-workspace", adminOrderWorkspace);
 r.use("/customers", adminCustomers);
 r.use("/discounts", adminDiscounts);
 r.use("/analytics", adminAnalytics);
+r.use("/settings", adminSettings);
 
 const page = (req, def = 15) => {
   const pageSize = clamp(int(req.query.pageSize, def), 1, 100);
@@ -400,12 +402,13 @@ r.get("/orders", async (req, res) => {
   const w = where.length ? "WHERE " + where.join(" AND ") : "";
   const total = (await queryOne(`SELECT COUNT(*) AS n FROM orders o JOIN users u ON u.id = o.user_id ${w}`, params)).n;
   const rows = await query(
-    `SELECT o.*, u.name AS customer_name, u.email AS customer_email,
+    `SELECT o.*, u.name AS customer_name, u.email AS customer_email, p.method_name, p.received_at,
             (SELECT COALESCE(SUM(qty),0) FROM order_items WHERE order_id = o.id) AS item_count
-     FROM orders o JOIN users u ON u.id = o.user_id ${w} ORDER BY o.created_at ${direction}, o.id ${direction} LIMIT ? OFFSET ?`,
+     FROM orders o JOIN users u ON u.id = o.user_id LEFT JOIN order_payments p ON p.order_id=o.id
+     ${w} ORDER BY o.created_at ${direction}, o.id ${direction} LIMIT ? OFFSET ?`,
     [...params, pageSize, offset]);
   res.json({
-    items: rows.map((o) => ({ ...orderOut(o), customer: o.customer_name, customerEmail: o.customer_email, itemCount: Number(o.item_count) })),
+    items: rows.map((o) => ({ ...orderOut(o, [], o.method_name ? o : undefined), customer: o.customer_name, customerEmail: o.customer_email, itemCount: Number(o.item_count) })),
     total, page: pg, pageSize,
   });
 });
@@ -417,14 +420,42 @@ r.get("/orders/:id", async (req, res) => {
   res.json({ order: { ...o, customer: u.name, customerEmail: u.email, customerPhone: u.phone } });
 });
 
+r.patch("/orders/:id/payment", async (req, res) => {
+  const id = int(req.params.id);
+  const result = await query(`UPDATE order_payments p JOIN orders o ON o.id=p.order_id
+    SET p.received_at=COALESCE(p.received_at,UTC_TIMESTAMP())
+    WHERE p.order_id=? AND o.status <> 'cancelled' AND o.payment_method <> 'stripe'`, [id]);
+  if (!result.affectedRows) throw bad("This order cannot be marked as received.");
+  res.json({ status: "received" });
+});
+
+r.patch("/orders/:id/pickup", async (req, res) => {
+  const id = int(req.params.id);
+  const status = req.body?.status;
+  if (!["ready", "picked_up"].includes(status)) throw bad("Choose a valid pickup status.");
+  const previous = status === "ready" ? ["placed", "transfer_required"] : ["ready"];
+  const result = await query(`UPDATE order_shipping_selection s JOIN orders o ON o.id=s.order_id
+    SET s.pickup_status=?, o.status=IF(?='picked_up','delivered',o.status)
+    WHERE s.order_id=? AND s.pickup_status IN (?) AND o.status <> 'cancelled'
+    AND (o.payment_method <> 'stripe' OR EXISTS (
+      SELECT 1 FROM stripe_checkouts sc WHERE sc.order_id=o.id AND sc.state='paid'
+    ))`, [status, status, id, previous]);
+  if (!result.affectedRows) throw bad("This order cannot move to that pickup status.");
+  res.json({ pickupStatus: status });
+});
+
 r.patch("/orders/:id/status", async (req, res) => {
   const id = int(req.params.id);
   const status = String(req.body?.status || "");
   if (!ORDER_STATUSES.includes(status)) throw bad("Unknown order status.");
   await withTransaction(async (conn) => {
-    const [[order]] = await conn.query("SELECT id, status FROM orders WHERE id = ? FOR UPDATE", [id]);
+    const [[order]] = await conn.query("SELECT id, status, payment_method FROM orders WHERE id = ? FOR UPDATE", [id]);
     if (!order) throw notFound("Order not found.");
     if (order.status === status) return;
+    if (order.payment_method === "stripe") {
+      const [[payment]] = await conn.query("SELECT state FROM stripe_checkouts WHERE order_id=?", [id]);
+      if (payment?.state !== "paid") throw new HttpError(409, "Only confirmed Stripe test payments can be fulfilled.");
+    }
     if (status === "cancelled") {
       await conn.query(`UPDATE products p JOIN order_items oi ON oi.product_id = p.id
         SET p.stock = p.stock + oi.qty, p.shop_stock = p.shop_stock + oi.shop_qty WHERE oi.order_id = ?`, [id]);

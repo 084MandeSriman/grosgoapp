@@ -1,3 +1,4 @@
+import { storeSettings } from "../utils/store-settings.js";
 import { randomUUID } from "node:crypto";
 import { Router } from "express";
 import rateLimit from "express-rate-limit";
@@ -40,6 +41,8 @@ r.post("/analytics/events", rateLimit({
   windowMs: 60_000, limit: 120, standardHeaders: "draft-7", legacyHeaders: false,
 }), async (req, res) => {
   if (!storefrontOrigin(req)) return res.status(204).end();
+  const { privacy } = await storeSettings(["privacy"]);
+  if (!privacy.analytics) return res.status(204).end();
   const { event, id, path, device } = req.body ?? {};
   if (!Object.hasOwn(stages, event)) throw bad("Unknown analytics event.");
   if (validAnalyticsId(id)) {

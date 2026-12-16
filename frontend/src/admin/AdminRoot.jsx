@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { BrowserRouter, Navigate, NavLink, Route, Routes, useLocation } from "react-router-dom";
-import { ExternalLink, Layers, LayoutDashboard, Loader2, LogOut, Menu, Package, ReceiptText, ShoppingBag, Tag, Users, X } from "lucide-react";
+import { ExternalLink, Layers, LayoutDashboard, Loader2, LogOut, Menu, Package, ReceiptText, Settings, ShoppingBag, Tag, Users, X } from "lucide-react";
 import { adminApi, getAdminToken, setAdminToken, ADMIN_TOKEN_KEY, ADMIN_UNAUTH_EVENT } from "../api.js";
 import { ToastProvider } from "./ui.jsx";
 import Dashboard from "./pages/Dashboard.jsx";
@@ -12,6 +12,8 @@ import OrderWorkspace from "./pages/OrderWorkspace.jsx";
 import Customers from "./pages/Customers.jsx";
 import Discounts from "./pages/Discounts.jsx";
 import Analytics from "./pages/Analytics.jsx";
+import SettingsPage from "./pages/Settings.jsx";
+import AcceptInvitation from "./AcceptInvitation.jsx";
 import "./admin.css";
 
 const NAV = [
@@ -70,6 +72,7 @@ function Shell({ user, onLogout }) {
         <nav>{NAV.map((n) => <NavLink key={n.to} to={n.to} end={n.end} className={({ isActive }) => `ad-nav ${isActive ? "on" : ""}`}><n.icon size={19} />{n.label}</NavLink>)}
         </nav>
         <div className="ad-side-foot">
+          <NavLink to="/admin/settings" className={({ isActive }) => `ad-nav ${isActive ? "on" : ""}`}><Settings size={19} />Settings</NavLink>
           <a className="ad-nav" href="/" target="_blank" rel="noreferrer"><ExternalLink size={19} />View store</a>
           <button className="ad-nav" onClick={onLogout}><LogOut size={19} />Sign out</button>
         </div>
@@ -93,6 +96,7 @@ function Shell({ user, onLogout }) {
             <Route path="/admin/customers/*" element={<Customers />} />
             <Route path="/admin/discounts" element={<Discounts />} />
             <Route path="/admin/analytics/*" element={<Analytics />} />
+            <Route path="/admin/settings/*" element={<SettingsPage />} />
             <Route path="*" element={<Navigate to="/admin" replace />} />
           </Routes>
         </main>
@@ -150,7 +154,8 @@ export default function AdminRoot() {
     <div className="ad-root">
       <ToastProvider>
         <BrowserRouter>
-          {state === "loading" ? <div className="ad-boot"><Loader2 className="ad-spin" size={28} /></div>
+          {window.location.pathname === "/admin/accept-invite" ? <AcceptInvitation />
+            : state === "loading" ? <div className="ad-boot"><Loader2 className="ad-spin" size={28} /></div>
             : state === "in" ? <Shell user={user} onLogout={logout} />
             : state === "error" ? <div className="ad-login"><div className="ad-login-card">
               <h1>Couldn’t restore your session</h1>

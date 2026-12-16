@@ -1,3 +1,4 @@
+import { storefrontSettings, policyTitles } from "../../data/storeSettings.js";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowRight } from "lucide-react";
@@ -19,6 +20,7 @@ function StayUpdated(){
 const FOOTER_CATEGORIES = ["rice", "millets", "oil-and-ghee", "spices", "flours"];
 
 export default function Footer() {
+  const { general, policies } = storefrontSettings;
   const categories = FOOTER_CATEGORIES.map((slug) => CATEGORIES.find((category) => category.slug === slug)).filter(Boolean);
   return (
     <footer className="footer store-footer">
@@ -44,12 +46,13 @@ export default function Footer() {
           <h2 id="footer-support">Help & support</h2>
           <Link to="/profile">My account</Link>
           <Link to="/tracking">Track your order</Link>
-          <a href="mailto:hello@grosgo.co.uk">hello@grosgo.co.uk</a>
+          {storefrontSettings.storefrontLocations?.length > 0 && <Link to="/store-locations">Store locations</Link>}
+          <a href={"mailto:" + general.supportEmail}>{general.supportEmail}</a>
         </nav>
       </div>
       <div className="wrap footer-bottom">
-        <span>© 2026 GrosGo. All rights reserved.</span>
-        <span>Privacy · Terms</span>
+        <span>© 2026 {general.name}. All rights reserved.</span>
+        <nav aria-label="Store policies">{Object.entries(policyTitles).filter(([key]) => policies[key]).map(([key, title]) => <Link key={key} to={"/policies/" + key}>{title}</Link>)}</nav>
       </div>
     </footer>
   );

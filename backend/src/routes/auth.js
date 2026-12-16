@@ -1,3 +1,4 @@
+import { storeSettings } from "../utils/store-settings.js";
 import { Router } from "express";
 import bcrypt from "bcryptjs";
 import { query, queryOne, withTransaction } from "../db.js";
@@ -34,6 +35,8 @@ function accountSaveError(error) {
 }
 
 r.post("/auth/register", async (req, res) => {
+  const { accounts } = await storeSettings(["accounts"]);
+  if (!accounts.registration) return res.status(403).json({ error: "Account registration is currently closed." });
   const name = str(req.body?.name, 120);
   const email = str(req.body?.email, 190).toLowerCase();
   const phone = mobileNumber(req.body?.phone);
@@ -62,7 +65,29 @@ r.post("/auth/login", async (req, res) => {
   const ok = u && (await bcrypt.compare(password, u.password_hash));
   if (!ok) throw new HttpError(401, "Incorrect sign-in details.");
   if (!u.is_active) throw new HttpError(403, "This account has been deactivated. Please contact GrosGo support.");
+  if (u.role === "admin") await query("INSERT INTO admin_user_activity (user_id,actor_id,action) VALUES (?,?,'Signed in')", [u.id, u.id]);
   res.json({ token: signToken(u), user: publicUser(u) });
+});
+
+r.post("/auth/admin-invitation", async (req, res) => {
+  const { token, password } = req.body ?? {};
+  const invalid = () => bad("This invitation is invalid or expired. Ask an administrator for a new link.");
+  if (typeof token !== "string" || !/^[\w-]{43}$/.test(token)) throw invalid();
+  if (typeof password !== "string") throw bad("Enter a password.");
+  validatePassword(password);
+  const hash = hashResetToken(token);
+  const invitation = await queryOne("SELECT user_id FROM admin_user_invites WHERE token_hash=? AND expires_at>UTC_TIMESTAMP()", [hash]);
+  if (!invitation) throw invalid();
+  const passwordHash = await bcrypt.hash(password, 10);
+  await withTransaction(async (connection) => {
+    const [[user]] = await connection.query("SELECT id FROM users WHERE id=? AND role='admin' AND is_active=0 FOR UPDATE", [invitation.user_id]);
+    if (!user) throw invalid();
+    const [consumed] = await connection.query("DELETE FROM admin_user_invites WHERE user_id=? AND token_hash=? AND expires_at>UTC_TIMESTAMP()", [user.id, hash]);
+    if (!consumed.affectedRows) throw invalid();
+    await connection.query("UPDATE users SET password_hash=?,is_active=1 WHERE id=?", [passwordHash, user.id]);
+    await connection.query("INSERT INTO admin_user_activity (user_id,actor_id,action) VALUES (?,?,'Invitation accepted')", [user.id, user.id]);
+  });
+  res.json({ ok: true });
 });
 
 r.post("/auth/forgot-password", async (req, res) => {

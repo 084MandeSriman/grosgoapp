@@ -34,7 +34,7 @@ export const productOut = (r) => {
   };
 };
 
-export const orderOut = (o, items = []) => ({
+export const orderOut = (o, items = [], payment, shipping) => ({
   id: o.id,
   number: o.number,
   items: items.map((i) => ({ id: i.product_id ?? -i.id, name: i.name, unit: i.unit, price: Number(i.price), category: i.category, qty: i.qty })),
@@ -42,6 +42,9 @@ export const orderOut = (o, items = []) => ({
   discounts: parseJson(o.discounts, []).map(({ title, code, amount }) => ({ title, code, amount })),
   delivery: { name: o.delivery_name, phone: o.delivery_phone, address: o.delivery_address, city: o.delivery_city, postcode: o.delivery_postcode, slot: o.delivery_slot },
   method: o.payment_method,
+  ...(shipping && { shipping: { ...parseJson(shipping.selection, {}), pickupStatus: shipping.pickup_status } }),
+  ...(payment && { payment: { name: payment.method_name, instructions: payment.instructions,
+    status: payment.received_at ? "received" : "pending" } }),
   status: o.status,
   statusIndex: statusIndex(o.status),
   createdAt: o.created_at instanceof Date ? o.created_at.toISOString() : o.created_at,

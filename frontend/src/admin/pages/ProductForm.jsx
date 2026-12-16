@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, Loader2, Minus, Plus, Save } from "lucide-react";
-import { api } from "../../api.js";
+import { adminApi, api } from "../../api.js";
 import { Field, ImageUploader, Switch, useToast } from "../ui.jsx";
 import "./product-form.css";
 
@@ -21,6 +21,14 @@ export default function ProductForm({ product, categories, onClose, onSaved }) {
   }));
   const startingInventory = product?.inventory ?? { sutton: product?.stock ?? 0, shop: 0 };
   const [inventory, setInventory] = useState(startingInventory);
+  const [locationNames, setLocationNames] = useState({});
+  useEffect(() => {
+    let active = true;
+    adminApi("/admin/settings/locations").then(({ locations }) => {
+      if (active) setLocationNames(locations);
+    }).catch(() => {});
+    return () => { active = false; };
+  }, []);
   const [busy, setBusy] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState("");
@@ -97,7 +105,8 @@ export default function ProductForm({ product, categories, onClose, onSaved }) {
           <table className="product-inventory-table">
             <thead><tr><th scope="col">Location</th><th scope="col">Quantity</th></tr></thead>
             <tbody>
-              {LOCATIONS.map(([key, name]) => {
+              {LOCATIONS.map(([key, defaultName]) => {
+                const name = locationNames[key] ?? defaultName;
                 const quantity = Number(inventory[key]);
                 const otherQuantity = Number(inventory[key === "sutton" ? "shop" : "sutton"]);
                 const max = Math.max(0, STOCK_LIMIT - otherQuantity);

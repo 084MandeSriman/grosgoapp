@@ -1,3 +1,4 @@
+import { storefrontSettings } from "../data/storeSettings.js";
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { Link } from "react-router-dom";
@@ -41,7 +42,7 @@ export default function ProfilePage({user,onLogout,onUserChange}){
   const addAddress=async e=>{e.preventDefault();if(!draft.line.trim()||!draft.postcode.trim())return;if(await saveAddr(draft)){setDraft({label:"Home",line:"",city:"",postcode:""});setAdding(false)}};
   const makeDefault=async id=>{try{await api(`/addresses/${id}/default`,{method:"POST"});setAddresses(a=>a.map(x=>({...x,isDefault:x.id===id})))}catch(x){setErr(x.message)}};
   const removeAddress=async id=>{try{await api(`/addresses/${id}`,{method:"DELETE"});setAddresses(a=>{const rest=a.filter(x=>x.id!==id);if(rest.length&&!rest.some(x=>x.isDefault))rest[0]={...rest[0],isDefault:true};return rest})}catch(x){setErr(x.message)}};
-  const stats=[{icon:<PackageCheck size={20}/>,value:orders.length,label:"Orders placed"},{icon:<MapPin size={20}/>,value:addresses.length,label:"Saved addresses"},{icon:<Truck size={20}/>,value:"£35",label:"Free delivery from"}];
+  const stats=[{icon:<PackageCheck size={20}/>,value:orders.length,label:"Orders placed"},{icon:<MapPin size={20}/>,value:addresses.length,label:"Saved addresses"},{icon:<Truck size={20}/>,value:new Intl.NumberFormat("en-GB",{style:"currency",currency:"GBP"}).format(storefrontSettings.shipping.freeFrom),label:"Free delivery from"}];
   return <div className="wrap page-content pf-page">
     <section className="pf-hero">
       <FloatingFoods items={["🥕","🍅","🌶️","🥭","🍋","🥬"]}/>
@@ -82,7 +83,11 @@ export default function ProfilePage({user,onLogout,onUserChange}){
           <div className="pf-order-top"><div><small>ORDER</small><b>{o.number}</b></div><div><small>TOTAL</small><b>{money(o.total)}</b></div><span className="pf-status"><i/> {o.status==="cancelled"?"Cancelled":["Confirmed","Preparing","On the way","Delivered"][o.statusIndex]||"Preparing"}</span></div>
           <div className="pf-steps">{["Placed","Packed","On the way","Delivered"].map((s,i)=><div key={s} className={i<o.statusIndex+1?"done":""}><span>{i<o.statusIndex+1?<Check size={13}/>:i+1}</span><b>{s}</b></div>)}</div>
           <div className="pf-items">{o.items.map(i=><div key={i.id} className="pf-item"><em>{CATEGORIES.find(c=>c.match===i.category)?.icon||"🛒"}</em><div><b>{i.name}</b><small>{i.unit} · Qty {i.qty}</small></div><span>{money(i.price*i.qty)}</span></div>)}</div>
-          <Link to={`/tracking?order=${o.number}`} className="button button-dark small-button">Track order <ArrowRight size={14}/></Link>
+          {o.payment && o.status !== "cancelled" && <div><strong>{o.payment.name} · {o.payment.status === "received" ? "Payment received" : "Awaiting payment"}</strong>
+            {o.payment.status === "pending" && <p style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{o.payment.instructions}</p>}</div>}
+          {o.shipping && o.status !== "cancelled" && <div><strong>{o.shipping.name}</strong>
+            {o.shipping.pickupStatus && <p>{o.shipping.pickupStatus.replaceAll("_", " ")}</p>}</div>}
+          <Link to={`/tracking?order=${encodeURIComponent(o.number)}`} className="button button-dark small-button">Track order <ArrowRight size={14}/></Link>
         </div>):<div className="pf-empty"><span>📦</span><h3>No orders yet</h3><p>Your orders will appear here once you check out.</p><Link to="/all-products" className="button button-dark small-button">Shop all products <ArrowRight size={14}/></Link></div>)}
         {tab==="My Addresses"&&<div>
           <AnimatePresence>{adding&&<motion.form className="pf-address-form" onSubmit={addAddress} initial={{opacity:0,height:0}} animate={{opacity:1,height:"auto"}} exit={{opacity:0,height:0}}>
