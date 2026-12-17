@@ -38,10 +38,10 @@ export default function Header({cartCount,authenticated,onLogout,userId,onDestin
     <div className={`header-main wrap${pathname === "/" ? " home-header-row" : ""}`}>
       <button className={`mobile-menu icon-button ${mobileOpen?"is-open":""}`} aria-label={mobileOpen?"Close menu":"Open menu"} aria-expanded={mobileOpen} onClick={()=>setMobileOpen(v=>!v)}><span className="burger" aria-hidden="true"><i/><i/><i/></span></button>
       {pathname === "/" ? <>
-        <DeliveryLocation userId={userId} onDestination={onDestination}/>
         <Link to="/" className="home-center-logo" aria-label="GrosGo home">
           <img src="/logo/logo-header.png" alt="GrosGo" draggable="false"/>
         </Link>
+        <DeliveryLocation userId={userId} onDestination={onDestination}/>
       </> :
         <Link to="/" className="brand" aria-label="GrosGo home"><img className="brand-logo" src="/logo/logo-header.png" alt="GrosGo" draggable="false"/></Link>}
       <form className={`search-box ${searchOpen ? "search-focused" : ""}`} role="search"
@@ -61,7 +61,7 @@ export default function Header({cartCount,authenticated,onLogout,userId,onDestin
             setSearchValue(event.target.value);
             setSearchOpen(true);
           }}
-          placeholder="Search groceries" aria-label="Search groceries" />
+          placeholder={pathname === "/" ? "Search rice, ghee, snacks…" : "Search groceries"} aria-label="Search groceries" />
         {searchValue && (
           <button type="button" className="clear-search" aria-label="Clear search" onClick={() => {
             setSearchValue("");

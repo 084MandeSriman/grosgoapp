@@ -12,6 +12,7 @@ import { createHmac } from "node:crypto";
 import { config } from "../config.js";
 import { calculateShipping, shippingItems } from "../utils/shipping-engine.js";
 import { loadShipping, shippingAdapters, shippingCollections } from "../utils/shipping-store.js";
+import { checkoutPhone, deliveryMiles, deliveryRate, shopPostcode } from "../utils/uk-delivery.js";
 
 const r = Router();
 
@@ -95,14 +96,29 @@ async function loadCheckoutLines(dbQuery, items, lock = false) {
   return lines;
 }
 
-export async function checkoutTotal(dbQuery, uid, lines, code, { lock, manual, body } = {}) {
+async function deliveryContext(dbQuery, body) {
+  const settings = await loadShipping(dbQuery);
+  if (settings.config.enabled) return { settings };
+  const { general } = await storeSettings(["general"], dbQuery);
+  const origin = shopPostcode(settings.config, general);
+  const miles = await deliveryMiles(origin, body?.delivery?.postcode);
+  return { settings, miles };
+}
+
+export async function checkoutTotal(dbQuery, uid, lines, code, { lock, manual, body, context } = {}) {
   const subtotal = money(lines.reduce((sum, line) => sum + Number(line.price) * line.qty, 0));
-  const { shipping } = await storeSettings(["shipping"], dbQuery);
-  let fee = subtotal >= shipping.freeFrom ? 0 : shipping.fee;
+  if (manual) {
+    const { shipping } = await storeSettings(["shipping"], dbQuery);
+    const fee = subtotal >= shipping.freeFrom ? 0 : shipping.fee;
+    return { subtotal, fee, total: money(subtotal + fee), discounts: [] };
+  }
   let selection, deliveryOptions, shippingQuote;
-  const settings = manual ? null : await loadShipping(dbQuery);
-  if (!manual && lock && body?.shippingQuote && !settings?.config.enabled) {
-    throw new HttpError(409, "Your shipping quote changed. Review delivery and try again.");
+  const { settings, miles } = context ?? await deliveryContext(dbQuery, body);
+  if (!settings.config.enabled) {
+    selection = deliveryRate(subtotal, miles);
+    if (lock && (body?.shippingQuote || (body?.shippingMethod && body.shippingMethod !== selection.id))) {
+      throw new HttpError(409, "Your delivery rate changed. Review your total and try again.");
+    }
   }
   if (settings?.config.enabled) {
     const source = body?.delivery ?? {};
@@ -121,10 +137,9 @@ export async function checkoutTotal(dbQuery, uid, lines, code, { lock, manual, b
       settings.version, destination, items.map(({ id, qty, price }) => [id, qty, price]), selection.id, selection.price, selection.allocation,
     ])).digest("hex");
     if (lock && body?.shippingQuote !== shippingQuote) throw new HttpError(409, "Your shipping quote changed. Review delivery and try again.");
-    fee = selection.price / 100;
     deliveryOptions = options.map(({ allocation, components, ...publicMethod }) => publicMethod);
   }
-  if (manual) return { subtotal, fee, total: money(subtotal + fee), discounts: [] };
+  const fee = selection.price / 100;
   return { ...(await checkoutDiscounts(dbQuery, uid, lines, fee, code, lock)), selection, deliveryOptions, shippingQuote };
 }
 
@@ -133,7 +148,9 @@ r.post("/checkout/quote", requireAuth, async (req, res) => {
   const lines = await loadCheckoutLines(dbQuery, req.body?.items);
   const { selection, ...quote } = await checkoutTotal(dbQuery, req.user.id, lines, req.body?.discountCode, { body: req.body });
   const { payments } = await storeSettings(["payments"]);
-  res.json({ ...quote, selectedShipping: selection?.id, methods: checkoutMethods(payments), discounts: quote.discounts.map(({ title, code, amount }) => ({ title, code, amount })) });
+  res.json({ ...quote, selectedShipping: selection?.id,
+    automaticDelivery: quote.deliveryOptions ? undefined : selection,
+    methods: checkoutMethods(payments), discounts: quote.discounts.map(({ title, code, amount }) => ({ title, code, amount })) });
 });
 
 export async function createOrder(c, uid, body, idem, { manual = false, stripe = false } = {}) {
@@ -149,15 +166,18 @@ export async function createOrder(c, uid, body, idem, { manual = false, stripe =
   if (!manual && !selected) throw bad("This payment method is unavailable. Choose another method.");
   if ((selected?.kind === "stripe") !== stripe) throw bad("Start Stripe payments through Stripe Checkout.");
   const method = selected?.id ?? "manual";
+  // Resolve postcodes before locking products, then price the locked basket on the server.
+  const context = manual ? null : await deliveryContext(dbQuery, body);
+  if (!manual && !context.settings.config.enabled) {
+    delivery.phone = checkoutPhone(d.phone);
+    delivery.postcode = delivery.postcode.toUpperCase();
+  }
   const lines = await loadCheckoutLines(dbQuery, body?.items, true);
-  const { subtotal, fee, total, discounts, selection } = await checkoutTotal(dbQuery, uid, lines, body?.discountCode, { lock: true, manual, body });
+  const { subtotal, fee, total, discounts, selection } = await checkoutTotal(dbQuery, uid, lines, body?.discountCode, { lock: true, manual, body, context });
   if ((!selection || ["local", "shipping"].includes(selection.kind)) && (!delivery.address || !delivery.postcode)) {
     throw bad("Please complete the required delivery details.");
   }
-  if (!manual && !selection && delivery.slot) {
-    const { shipping } = await storeSettings(["shipping"], dbQuery);
-    if (!shipping.deliverySlots.includes(delivery.slot)) throw bad("This delivery window changed. Go back to delivery and select a new window.");
-  }
+  if (!manual) delivery.slot = selection.name;
   if (!manual && body?.quotedTotal !== undefined && body.quotedTotal !== total) {
     throw new HttpError(409, "Your order total changed. Review the updated total and try again.");
   }
