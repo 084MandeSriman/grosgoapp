@@ -66,15 +66,40 @@ function SettingEditor({ section, fields, value, onSave }) {
   </form>;
 }
 
+function NotificationStatus({ info }) {
+  const [report, setReport] = useState(null);
+  const [error, setError] = useState("");
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    let active = true;
+    setError("");
+    adminApi("/admin/settings/notifications").then((result) => { if (active) setReport(result); })
+      .catch((failure) => { if (active) setError(failure.message); });
+    return () => { active = false; };
+  }, [attempt]);
+  return <>
+    <dl className="ad-settings-details">
+      <dt>Password reset email</dt><dd>{info.brevoEmailConfigured ? "Brevo configured" : info.resetEmailConfigured ? "Configured" : "Not configured"}</dd>
+      <dt>Order emails</dt><dd>{!info.brevoEmailConfigured ? "Brevo sender or credentials missing" : report?.enabled.email ? "Enabled" : "Disabled"}</dd>
+      <dt>Order SMS</dt><dd>{!info.brevoSmsConfigured ? "Set the raw Brevo API key and BREVO_SMS_SENDER on the backend" : report?.enabled.sms ? "Enabled" : "Disabled"}</dd>
+    </dl>
+    <div className="ad-users-head"><h3>Recent order messages</h3><button className="ad-btn" onClick={() => setAttempt((value) => value + 1)}>Refresh</button></div>
+    {error ? <p role="alert">{error}</p> : !report ? <p role="status">Loading messages…</p> : !report.changes.length ? <p>No order messages queued yet. Stripe confirmations appear after payment is verified.</p> :
+      <div className="ad-users-table"><table><thead><tr><th>Order</th><th>Event</th><th>Channel</th><th>Status</th><th>Attempts</th></tr></thead><tbody>
+        {report.changes.map((row) => <tr key={row.id}><td>{row.number}</td><td>{row.event.replaceAll("_", " ")}</td><td>{row.channel}</td><td>{row.state}</td><td>{row.attempts}</td></tr>)}
+      </tbody></table></div>}
+  </>;
+}
+
 function Configuration({ section, data }) {
   const info = data.integrations;
   const details = {
     capital: ["Financing", "No financing provider connected"],
     taxes: ["Checkout tax engine", "No tax service connected"],
     domains: ["Allowed storefront origins", info.origins.join(", ") || "None configured"],
-    notifications: ["Password reset email", info.resetEmailConfigured ? "Configured" : "Not configured"],
     languages: ["Storefront language", info.language],
   };
+  if (section === "notifications") return <NotificationStatus info={info} />;
   if (section === "events") return <p>Storefront events are {data.settings.privacy.analytics ? "enabled" : "disabled"}. <NavLink to="/admin/analytics">Open analytics</NavLink></p>;
   if (section === "metafields") return <p>Manage existing product fields in <NavLink to="/admin/products">Products</NavLink> and customer fields in <NavLink to="/admin/customers">Customers</NavLink>.</p>;
   const [label, value] = details[section];

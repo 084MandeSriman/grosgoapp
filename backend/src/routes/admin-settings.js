@@ -7,6 +7,9 @@ import adminUsers from "./admin-users.js";
 import adminShipping from "./admin-shipping.js";
 import { loadShipping } from "../utils/shipping-store.js";
 import { stripeSetup } from "../utils/stripe.js";
+import { resetEmailConfigured } from "../utils/password-reset.js";
+import { brevoSettings } from "../utils/brevo.js";
+import { orderNotificationSwitches } from "../utils/order-notifications.js";
 
 const r = Router();
 r.use("/users", adminUsers);
@@ -20,7 +23,9 @@ r.get("/", async (_req, res) => {
     stripeTestReady: stripeSetup().ready,
     currency: "GBP", language: "English", timezone: "UTC",
     origins: config.clientUrls,
-    resetEmailConfigured: Boolean(config.passwordReset.apiKey && config.passwordReset.from),
+    resetEmailConfigured: resetEmailConfigured(),
+    brevoEmailConfigured: brevoSettings().emailReady,
+    brevoSmsConfigured: brevoSettings().smsReady,
   } });
 });
 
@@ -29,6 +34,12 @@ r.get("/locations", async (_req, res) => {
   const locations = Object.fromEntries(config.locations.map(({ id, name }) => [id, name]));
   res.set("Cache-Control", "no-store");
   res.json({ locations });
+});
+
+r.get("/notifications", async (_req, res) => {
+  const changes = await query(`SELECT n.id,o.number,n.event_name AS event,n.channel,n.state,n.attempts,n.updated_at AS updatedAt
+    FROM order_notification_outbox n JOIN orders o ON o.id=n.order_id ORDER BY n.id DESC LIMIT 30`);
+  res.set("Cache-Control", "no-store").json({ changes, enabled: orderNotificationSwitches() });
 });
 
 r.put("/:section", async (req, res) => {

@@ -4,6 +4,7 @@ import { requireAuth } from "../middleware/auth.js";
 import { bad, HttpError, notFound, str } from "../utils/http.js";
 import { stripeClient, stripeSessionParams, stripeSessionState, stripeSetup } from "../utils/stripe.js";
 import { createOrder, ordersWithItems } from "./orders.js";
+import { enqueueOrderNotification } from "../utils/order-notifications.js";
 
 const r = Router();
 const select = `SELECT s.order_id,s.session_id,s.state,o.number,o.total,o.user_id
@@ -28,6 +29,7 @@ async function reconcile(session) {
     await connection.query("UPDATE stripe_checkouts SET state=? WHERE order_id=?", [next, payment.order_id]);
     if (next === "paid") {
       await connection.query("UPDATE order_payments SET received_at=UTC_TIMESTAMP() WHERE order_id=?", [payment.order_id]);
+      await enqueueOrderNotification(connection, payment.order_id, "confirmed");
       await connection.query(`UPDATE cart_items c JOIN order_items i ON i.product_id=c.product_id AND i.order_id=?
         SET c.qty=GREATEST(0,c.qty-i.qty) WHERE c.user_id=?`, [payment.order_id, payment.user_id]);
       await connection.query("DELETE FROM cart_items WHERE user_id=? AND qty=0", [payment.user_id]);

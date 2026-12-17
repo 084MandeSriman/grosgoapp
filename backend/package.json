@@ -23,6 +23,7 @@
     "admin-users:migrate": "node scripts/migrate-admin-users.js",
     "payments:migrate": "node scripts/migrate-payments.js",
     "stripe:migrate": "node scripts/migrate-stripe.js",
+    "brevo:migrate": "node scripts/migrate-brevo.js",
     "stripe:test": "node --test test/stripe.test.js",
     "shipping:migrate": "node scripts/migrate-shipping.js",
     "shipping:test": "node --test test/shipping.test.js",
@@ -40,6 +41,7 @@
     "jsonwebtoken": "^9.0.2",
     "multer": "^2.0.2",
     "mysql2": "^3.11.3",
+    "nodemailer": "^10.6.7",
     "stripe": "^23.3.0"
   }
 }

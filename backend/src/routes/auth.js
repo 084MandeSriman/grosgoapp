@@ -5,8 +5,7 @@ import { query, queryOne, withTransaction } from "../db.js";
 import { signToken, requireAuth } from "../middleware/auth.js";
 import { bad, HttpError, str, emailOk } from "../utils/http.js";
 import { publicUser } from "../utils/serialize.js";
-import { config } from "../config.js";
-import { hashResetToken, newResetToken, sendResetEmail } from "../utils/password-reset.js";
+import { hashResetToken, newResetToken, resetEmailConfigured, sendResetEmail } from "../utils/password-reset.js";
 
 const r = Router();
 
@@ -93,7 +92,7 @@ r.post("/auth/admin-invitation", async (req, res) => {
 r.post("/auth/forgot-password", async (req, res) => {
   const email = str(req.body?.email, 190).toLowerCase();
   if (!emailOk(email)) throw bad("Enter your account email address.");
-  if (!config.passwordReset.apiKey || !config.passwordReset.from)
+  if (!resetEmailConfigured())
     throw new HttpError(503, "Password reset emails are temporarily unavailable.");
 
   const token = newResetToken();

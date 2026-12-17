@@ -1,5 +1,6 @@
 import { storeSettings } from "../utils/store-settings.js";
 import { Router } from "express";
+import { enqueueOrderNotification } from "../utils/order-notifications.js";
 import { pool, query, queryOne, withTransaction } from "../db.js";
 import { requireAuth } from "../middleware/auth.js";
 import { bad, notFound, str, int, clamp, money, HttpError } from "../utils/http.js";
@@ -203,6 +204,7 @@ export async function createOrder(c, uid, body, idem, { manual = false, stripe =
   for (const l of lines) {
     await c.query("UPDATE products SET stock = stock - ?, shop_stock = shop_stock - ? WHERE id = ?", [l.qty, l.shopQty, l.id]);
   }
+  if (!stripe) await enqueueOrderNotification(c, orderId, "confirmed");
   return orderId;
 }
 

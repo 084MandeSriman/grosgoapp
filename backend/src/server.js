@@ -1,6 +1,7 @@
 import app from "./app.js";
 import { config } from "./config.js";
 import { pool } from "./db.js";
+import { startOrderNotifications } from "./utils/order-notifications.js";
 
 try {
   const [[row]] = await pool.query("SELECT VERSION() AS v, DATABASE() AS db");
@@ -15,5 +16,6 @@ try {
 }
 
 app.listen(config.port, () => {
+  startOrderNotifications();
   console.log(`✔ GrosGo API running on http://localhost:${config.port}/api`);
 });

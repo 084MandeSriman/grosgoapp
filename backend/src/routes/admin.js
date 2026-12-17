@@ -1,5 +1,6 @@
 /* Admin API - every route here requires an admin account */
 import { Router } from "express";
+import { enqueueOrderNotification, statusNotification } from "../utils/order-notifications.js";
 import { pool, query, queryOne, withTransaction } from "../db.js";
 import { requireAdmin } from "../middleware/auth.js";
 import { imageUpload, saveUpload } from "../middleware/upload.js";
@@ -434,13 +435,16 @@ r.patch("/orders/:id/pickup", async (req, res) => {
   const status = req.body?.status;
   if (!["ready", "picked_up"].includes(status)) throw bad("Choose a valid pickup status.");
   const previous = status === "ready" ? ["placed", "transfer_required"] : ["ready"];
-  const result = await query(`UPDATE order_shipping_selection s JOIN orders o ON o.id=s.order_id
+  await withTransaction(async (connection) => {
+    const [result] = await connection.query(`UPDATE order_shipping_selection s JOIN orders o ON o.id=s.order_id
     SET s.pickup_status=?, o.status=IF(?='picked_up','delivered',o.status)
     WHERE s.order_id=? AND s.pickup_status IN (?) AND o.status <> 'cancelled'
     AND (o.payment_method <> 'stripe' OR EXISTS (
       SELECT 1 FROM stripe_checkouts sc WHERE sc.order_id=o.id AND sc.state='paid'
     ))`, [status, status, id, previous]);
-  if (!result.affectedRows) throw bad("This order cannot move to that pickup status.");
+    if (!result.affectedRows) throw bad("This order cannot move to that pickup status.");
+    await enqueueOrderNotification(connection, id, status === "ready" ? "pickup_ready" : "picked_up");
+  });
   res.json({ pickupStatus: status });
 });
 
@@ -470,6 +474,7 @@ r.patch("/orders/:id/status", async (req, res) => {
         SET p.stock = p.stock - oi.qty, p.shop_stock = p.shop_stock - oi.shop_qty WHERE oi.order_id = ?`, [id]);
     }
     await conn.query("UPDATE orders SET status = ? WHERE id = ?", [status, id]);
+    await enqueueOrderNotification(conn, id, statusNotification[status]);
   });
   res.json({ ok: true, status });
 });
