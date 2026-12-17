@@ -31,7 +31,7 @@
   border-radius: 24px;
   background: #fbf7ec;
   color: #1c211e;
-  font: 16px/1.4 "DM Sans", sans-serif;
+  font: 15px/1.4 "DM Sans", sans-serif;
   overscroll-behavior: contain;
 }
 .location-picker[open] { display: flex; flex-direction: column; }
@@ -53,7 +53,7 @@
 }
 .location-picker svg { flex: none; }
 .loc-head { display: flex; gap: 10px; align-items: center; padding: 10px 12px; border-bottom: 1px solid #0001; }
-.loc-head h2 { margin: 0; font: 23px/1.25 Georgia, serif; }
+.loc-head h2 { margin: 0; font-family: inherit; font-size: 18px; font-weight: 700; line-height: 1.3; }
 .loc-head button, .loc-search form button { width: 44px; height: 44px; flex: none; }
 .loc-search { position: relative; z-index: 2; margin: 16px; }
 .loc-search form { display: flex; align-items: center; border: 1px solid #252b25; border-radius: 32px; padding: 2px 14px 2px 5px; }
@@ -68,8 +68,8 @@
 .loc-list button { min-height: 68px; gap: 16px; }
 .loc-list button > svg:first-child { width: 34px; height: 34px; padding: 6px; border-radius: 50%; background: #f5efe2; color: #054126; }
 .loc-list button > svg:last-child { margin-left: auto; }
-.loc-list small { display: block; color: #526056; font-weight: 400; margin-top: 4px; }
-.loc-list h3 { margin: 23px 0 8px; font-size: 17px; }
+.loc-list small { display: block; color: #526056; font-size: 13px; font-weight: 400; margin-top: 4px; }
+.loc-list h3 { margin: 23px 0 8px; font-size: 16px; font-weight: 700; }
 .loc-map { flex: 1 0 270px; position: relative; isolation: isolate; }
 .loc-tiles { position: absolute; inset: 0; z-index: 0; }
 .loc-pin { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -100%); display: grid; justify-items: center; gap: 7px; pointer-events: none; }
@@ -85,4 +85,5 @@
 .loc-fields input { border-radius: 12px; border: 1px solid #bac3b8; padding: 12px; min-width: 0; width: 100%; font: 16px "DM Sans", sans-serif; background: white; color: inherit; }
 @media (max-width: 760px) {
   .location-picker { height: 100dvh; width: 100%; border-radius: 0; padding-block: env(safe-area-inset-top) env(safe-area-inset-bottom); }
+  .loc-search input { font-size: 16px; }
 }

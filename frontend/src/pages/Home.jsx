@@ -80,27 +80,26 @@ export default function Home({ cart, add, decrement, authenticated, onAdd, userN
     <>
     <HomeHero />
     <div className="mx-auto max-w-[1240px] pb-4 md:px-6 md:pb-10">
-      {/* category circles */}
-      <section className="mt-3 md:mt-6">
+      {CATEGORIES.length > 0 && <section className="mt-3 md:mt-6">
         <SectionTitle title="Shop by collection" />
-        <div className="grid grid-cols-4 gap-x-3 gap-y-3.5 px-6 md:grid-cols-8 md:gap-y-5 md:px-0">
-          {CATEGORIES.slice(0, 7).map((c) => (
-            <Link key={c.slug} to={`/collections/${c.slug}`} className="group flex flex-col items-center gap-1.5 text-center active:scale-95">
-              <span className="relative grid size-[68px] place-items-center overflow-hidden rounded-full bg-gg-cream text-2xl shadow-md ring-[3px] ring-gg-paper md:size-24 md:text-4xl">
+        <div className="grid grid-cols-3 gap-x-3.5 gap-y-4 px-6 pt-1 md:grid-cols-8 md:gap-x-3 md:gap-y-5 md:px-0 md:pt-0">
+          {CATEGORIES.map((c, index) => (
+            <Link key={c.slug} to={`/collections/${c.slug}`} className={`group flex min-w-0 flex-col items-center gap-1.5 rounded-[20px] text-center focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-gg-green active:scale-95 ${index >= 7 ? "md:hidden" : ""}`}>
+              <span aria-hidden="true" className="relative grid aspect-square w-full place-items-center overflow-hidden rounded-[20px] bg-gg-cream text-3xl md:w-24 md:max-w-full md:rounded-full md:text-4xl md:shadow-md md:ring-[3px] md:ring-gg-paper">
                 {c.icon}
-                <img src={c.image} alt="" loading="lazy" onError={hideBroken} className="absolute inset-0 h-full w-full object-cover transition duration-500 group-hover:scale-110" />
+                {c.image && <img src={c.image} alt="" loading="lazy" onError={hideBroken} className="absolute inset-0 h-full w-full object-cover motion-safe:transition-transform motion-safe:duration-300 motion-safe:group-hover:scale-105" />}
               </span>
-              <span className="line-clamp-2 text-[11px] font-bold leading-tight text-gg-ink md:text-[13px]">{c.title}</span>
+              <span className="text-[13px] font-medium leading-tight text-gg-ink md:line-clamp-2 md:font-bold">{c.title}</span>
             </Link>
           ))}
-          <Link to="/collections" aria-label="See all collections" className="group flex flex-col items-center gap-1.5 text-center active:scale-95">
-            <span className="grid size-[68px] place-items-center rounded-full bg-gradient-to-br from-gg-green to-gg-dark text-gg-paper shadow-lg shadow-gg-green/30 ring-[3px] ring-gg-paper transition duration-200 group-hover:shadow-xl md:size-24">
-              <ArrowRight size={26} strokeWidth={2.75} className="transition duration-200 group-hover:translate-x-1 group-active:translate-x-1" />
+          <Link to="/collections" aria-label="See all collections" className="group hidden flex-col items-center gap-1.5 text-center active:scale-95 md:flex">
+            <span className="grid aspect-square w-24 max-w-full place-items-center rounded-full bg-gradient-to-br from-gg-green to-gg-dark text-gg-paper shadow-lg shadow-gg-green/30 ring-[3px] ring-gg-paper">
+              <ArrowRight size={26} strokeWidth={2.75} className="motion-safe:transition-transform motion-safe:group-hover:translate-x-1" />
             </span>
-            <span className="rounded-full bg-gg-green/10 px-2.5 py-0.5 text-[11px] font-extrabold leading-tight tracking-wide text-gg-green md:text-[13px]">See all</span>
+            <span className="rounded-full bg-gg-green/10 px-2.5 py-0.5 text-[13px] font-extrabold leading-tight tracking-wide text-gg-green">See all</span>
           </Link>
         </div>
-      </section>
+      </section>}
 
       {bestSellers.length > 0 && (
         <ProductRow title="Best sellers" to="/best-sellers" items={bestSellers} {...row} />
