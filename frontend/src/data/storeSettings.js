@@ -7,7 +7,7 @@ export const storefrontSettings = {
   policies: {},
 };
 
-export const policyTitles = { privacy: "Privacy policy", terms: "Terms of service", returns: "Returns policy" };
+export const policyTitles = { privacy: "Privacy Policy", terms: "Terms and Conditions", returns: "Returns policy" };
 
 export function deliveryFee(subtotal) {
   const { fee, freeFrom } = storefrontSettings.shipping;

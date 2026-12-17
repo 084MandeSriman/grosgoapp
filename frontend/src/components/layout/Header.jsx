@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { Link, NavLink, useNavigate } from "react-router-dom";
+import { Link, NavLink, useNavigate, useLocation } from "react-router-dom";
+import DeliveryLocation from "./DeliveryLocation.jsx";
 import { CircleUserRound, Gift, Heart, Home, LayoutGrid, LogOut, Search, ShoppingBag, Star, Tag, UserRound, X } from "lucide-react";
 import { PRODUCTS } from "../../data/products.js";
 import { NAV } from "../../data/site.js";
@@ -10,7 +11,8 @@ import "../../header.css";
 
 const NAV_ICONS={"HOME":Home,"ALL PRODUCTS":Star,"COLLECTIONS":LayoutGrid,"DEALS":Tag,"COMBOS":Gift};
 const NavIcon=({label})=>{const I=NAV_ICONS[label];return I?<I size={17}/>:null};
-export default function Header({cartCount,authenticated,onLogout}){
+export default function Header({cartCount,authenticated,onLogout,userId,onDestination}){
+  const { pathname } = useLocation();
   const navigate = useNavigate();
   const searchInput = useRef(null);
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -33,9 +35,15 @@ export default function Header({cartCount,authenticated,onLogout}){
   }
 
   return <header className={`site-header ${mobileOpen?"menu-open":""}`}>
-    <div className="header-main wrap">
+    <div className={`header-main wrap${pathname === "/" ? " home-header-row" : ""}`}>
       <button className={`mobile-menu icon-button ${mobileOpen?"is-open":""}`} aria-label={mobileOpen?"Close menu":"Open menu"} aria-expanded={mobileOpen} onClick={()=>setMobileOpen(v=>!v)}><span className="burger" aria-hidden="true"><i/><i/><i/></span></button>
-      <Link to="/" className="brand" aria-label="GrosGo home"><img className="brand-logo" src="/logo/logo-header.png" alt="GrosGo" draggable="false"/></Link>
+      {pathname === "/" ? <>
+        <DeliveryLocation userId={userId} onDestination={onDestination}/>
+        <Link to="/" className="home-center-logo" aria-label="GrosGo home">
+          <img src="/logo/logo-header.png" alt="GrosGo" draggable="false"/>
+        </Link>
+      </> :
+        <Link to="/" className="brand" aria-label="GrosGo home"><img className="brand-logo" src="/logo/logo-header.png" alt="GrosGo" draggable="false"/></Link>}
       <form className={`search-box ${searchOpen ? "search-focused" : ""}`} role="search"
         onSubmit={submitSearch}
         onBlur={(event) => {
