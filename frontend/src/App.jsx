@@ -6,7 +6,7 @@ import { Check } from "lucide-react";
 import BottomNav from "./components/layout/BottomNav.jsx";
 import CategorySheet from "./components/ui/CategorySheet.jsx";
 import CartBar from "./components/layout/CartBar.jsx";
-import Footer from "./components/layout/Footer.jsx";
+import Footer from "./components/layout/footer.jsx";
 import Header from "./components/layout/Header.jsx";
 import PageFrame from "./components/layout/PageFrame.jsx";
 import ScrollTop from "./components/layout/ScrollTop.jsx";
@@ -67,24 +67,29 @@ function App(){
  useEffect(()=>{if(!getToken()){if(user)clearSession();return}api("/me").then(d=>setUser(d.user)).catch(e=>{if(e.status===401)clearSession()});const out=()=>clearSession();window.addEventListener("grosgo-unauth",out);return()=>window.removeEventListener("grosgo-unauth",out)},[]);
  /* basket follows the customer: merge on sign-in, then save changes to the server */
  const cartReady=useRef(false);
+ const [destination, setDestination] = useState(null);
  useEffect(()=>{if(!user?.id){cartReady.current=false;return}let live=true;api("/cart").then(d=>{if(!live)return;const m={...d.items};Object.entries(cart).forEach(([id,q])=>{m[id]=Math.max(m[id]||0,q)});replace(m);cartReady.current=true}).catch(()=>{cartReady.current=true});return()=>{live=false}},[user?.id]);
  useEffect(()=>{if(!user?.id||!cartReady.current)return;const t=setTimeout(()=>{api("/cart",{method:"PUT",body:{items:cart}}).catch(()=>{})},600);return()=>clearTimeout(t)},[cart,user?.id]);
  if (location.pathname === "/forgot-password" || location.pathname === "/reset-password") {
    return <div className="app-shell auth-gate"><PasswordResetPage key={location.pathname} reset={location.pathname === "/reset-password"} onReset={clearSession}/></div>;
  }
  const policySlug = location.pathname.match(/^\/policies\/(privacy|terms|returns)\/?$/)?.[1];
- if (policySlug && storefrontSettings.policies[policySlug]) {
+ if (policySlug && (policySlug !== "returns" || storefrontSettings.policies[policySlug])) {
    return <main className="wrap page-content">
      <button className="button button-ghost" onClick={() => navigate("/")}>Back to store</button>
      <h1>{policyTitles[policySlug]}</h1>
-     <p style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{storefrontSettings.policies[policySlug]}</p>
+     {storefrontSettings.policies[policySlug]?.trim() ? (
+       <p style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{storefrontSettings.policies[policySlug]}</p>
+     ) : (
+       <p>To request a copy of our {policyTitles[policySlug]}, email <a href={"mailto:" + storefrontSettings.general.supportEmail}>{storefrontSettings.general.supportEmail}</a>.</p>
+     )}
    </main>;
  }
  if(!user)return <div className="app-shell auth-gate"><Routes location={location}><Route path="/create-account" element={storefrontSettings.accounts.registration ? <CreateAccount onLogin={register}/> : <Navigate to="/login" replace/>}/><Route path="*" element={<LoginPage onLogin={login}/>}/></Routes></div>;
  return <WishlistProvider key={user.id} userId={user.id}><div className={`app-shell ${scrolled?"is-scrolled":""}`}>
   <ScrollTop/>
   <CategorySheet cart={cart} add={add} decrement={decrement} onAdd={addFx}/>
-  <Header cartCount={count} authenticated={!!user} onLogout={logout}/>
+  <Header cartCount={count} authenticated={!!user} onLogout={logout} userId={user.id} onDestination={setDestination}/>
   <PageFrame><Routes location={location} key={location.pathname}>
     <Route path="/" element={<Home cart={cart} add={add} decrement={decrement} authenticated={true} onAdd={addFx} userName={user?.name}/>}/>    <Route path="/all-products" element={<ProductListing key={location.search} cart={cart} add={add} decrement={decrement} onAdd={addFx}/>}/>
     <Route path="/best-sellers" element={<ProductListing key={location.search} collection="best-sellers" cart={cart} add={add} decrement={decrement} onAdd={addFx} />} />
@@ -100,7 +105,7 @@ function App(){
     <Route path="/login" element={<Navigate to="/" replace/>}/>
     <Route path="/create-account" element={<Navigate to="/" replace/>}/>
     <Route path="/cart" element={<CartPage cart={cart} add={add} decrement={decrement} remove={remove} subtotal={subtotal}/>}/>
-    <Route path="/checkout" element={<CheckoutPage subtotal={subtotal} cart={cart}/>}/>
+    <Route path="/checkout" element={<CheckoutPage subtotal={subtotal} cart={cart} destination={destination?.userId === user.id ? destination.address : null}/>}/>
     <Route path="/payment" element={<PaymentPage cart={cart} subtotal={subtotal} clearCart={()=>{Object.keys(cart).forEach(k=>remove(Number(k)))}} onLogin={login}/>}/>
     <Route path="/stripe-return" element={<StripeReturnPage onPaid={(items) => {
       const next = { ...cart };
