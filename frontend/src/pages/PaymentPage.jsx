@@ -1,8 +1,8 @@
-import { deliveryFee, storefrontSettings } from "../data/storeSettings.js";
+import { storefrontSettings } from "../data/storeSettings.js";
 import { analyticsSession } from "../data/storefrontAnalytics.js";
 import useOrderQuote from "../hooks/useOrderQuote.js";
 import useCheckoutAttempt, { clearCheckoutAttempt } from "../hooks/useCheckoutAttempt.js";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { ArrowRight, Banknote, CreditCard, MapPin } from "lucide-react";
 import CheckoutSteps from "../components/ui/CheckoutSteps.jsx";
@@ -17,19 +17,20 @@ export default function PaymentPage({ cart, subtotal, clearCart }) {
   const [shippingMethod, setShippingMethod] = useState(null);
   const [processing, setProcessing] = useState(false);
   const [error, setError] = useState("");
-  const [delivery, setDelivery] = useState({});
+  const [delivery] = useState(() => {
+    try { return JSON.parse(sessionStorage.getItem("grosgo-delivery") || "{}") || {}; }
+    catch { return {}; }
+  });
   const idemKey = useCheckoutAttempt(cart);
   const pricing = useOrderQuote(cart, delivery, shippingMethod);
   const methods = pricing.quote?.methods ?? storefrontSettings.payments?.methods ?? [];
   const deliveryOptions = pricing.quote?.deliveryOptions ?? (pricing.pending ? pricing.previousQuote?.deliveryOptions : null);
   const selected = methods.find(({ id }) => id === method) ?? methods[0];
-  const fee = pricing.quote?.fee ?? deliveryFee(subtotal);
-  const total = pricing.quote?.total ?? subtotal + fee;
+  const fee = pricing.quote?.fee;
+  const total = pricing.quote?.total;
   const entries = Object.entries(cart).map(([id, q]) => ({ p: PRODUCTS.find((product) => product.id === Number(id)), q })).filter(({ p }) => p);
 
-  useEffect(() => {
-    try { setDelivery(JSON.parse(sessionStorage.getItem("grosgo-delivery") || "{}") || {}); } catch {}
-  }, []);
+
 
   async function place() {
     if (!selected || !pricing.quote || processing) return;
@@ -69,6 +70,10 @@ export default function PaymentPage({ cart, subtotal, clearCart }) {
       <section className="form-panel payment-panel">
         {sessionStorage.getItem("grosgo-stripe-order") && <Link className="text-link"
           to={`/stripe-return?order=${encodeURIComponent(sessionStorage.getItem("grosgo-stripe-order"))}`}>Resume Stripe test checkout</Link>}
+        {pricing.quote?.automaticDelivery && <div className="co-rate">
+          <MapPin size={20} /><div><strong>{pricing.quote.automaticDelivery.name}</strong>
+          <p>{pricing.quote.automaticDelivery.details}</p></div><b>{fee === 0 ? "FREE" : money(fee)}</b>
+        </div>}
         {deliveryOptions && <fieldset className="method-fields">
           <legend>Delivery options</legend>
           {deliveryOptions.map((option) => <label key={option.id}>
@@ -95,7 +100,7 @@ export default function PaymentPage({ cart, subtotal, clearCart }) {
         {selected?.kind === "manual" && <p>Payment instructions will appear after you place your order.</p>}
         {error && <div className="form-error" role="alert">{error}</div>}
         <button className="button button-dark full-button place-order" disabled={processing || !pricing.quote || !selected} onClick={place}>
-          {processing ? "Processing…" : <>{selected?.kind === "stripe" ? "Continue to Stripe" : "Place order"} · {money(total)} <ArrowRight size={16} /></>}
+          {processing ? "Processing…" : !pricing.quote ? "Awaiting order total" : <>{selected?.kind === "stripe" ? "Continue to Stripe" : "Place order"} · {money(total)} <ArrowRight size={16} /></>}
         </button>
       </section>
       <aside className="payment-summary"><div className="panel-heading"><span>04</span><div><h2>Order summary</h2><p>{entries.length} product types</p></div></div><div className="payment-products">{entries.map(({p,q})=><div className="payment-product" key={p.id}><img src={p.image} alt=""/><div><b>{p.name}</b><small>Qty {q} · {money(p.price)} each</small></div><strong>{money(p.price*q)}</strong></div>)}</div><form className="payment-discount" onSubmit={(event)=>{event.preventDefault();pricing.apply()}}>
@@ -108,4 +113,4 @@ export default function PaymentPage({ cart, subtotal, clearCart }) {
   {pricing.pending && <small role="status">Checking order total…</small>}
   {pricing.error && <div className="form-error" role="alert">{pricing.error} <button type="button" className="button button-outline" disabled={processing} onClick={pricing.retry}>Retry</button></div>}
 </form>
-<div className="summary-line"><span>Subtotal</span><b>{money(pricing.quote?.subtotal ?? subtotal)}</b></div><div className="summary-line"><span>Delivery</span><b>{fee?money(fee):"FREE"}</b></div><div aria-live="polite">{pricing.quote?.discounts.map((discount,index)=><div key={index} className="summary-line payment-discount-saving"><span>{discount.title}</span><b>-{money(discount.amount)}</b></div>)}<div className="summary-total"><span>Total due</span><b>{money(total)}</b></div></div><div className="ship-to"><MapPin size={16}/><div><b>Delivering to</b><p>{delivery.name||"Your name"}<br/>{delivery.address||"Delivery address"}<br/>{delivery.city||"London"} {delivery.postcode||""}</p></div></div></aside></div></div>}
+<div className="summary-line"><span>Subtotal</span><b>{money(pricing.quote?.subtotal ?? subtotal)}</b></div><div className="summary-line"><span>Delivery</span><b>{fee == null ? "Pending" : fee ? money(fee) : "FREE"}</b></div><div aria-live="polite">{pricing.quote?.discounts.map((discount,index)=><div key={index} className="summary-line payment-discount-saving"><span>{discount.title}</span><b>-{money(discount.amount)}</b></div>)}<div className="summary-total"><span>Total due</span><b>{total == null ? "Pending" : money(total)}</b></div></div><div className="ship-to"><MapPin size={16}/><div><b>Delivering to</b><p>{delivery.name||"Your name"}<br/>{delivery.address||"Delivery address"}<br/>{delivery.city||"London"} {delivery.postcode||""}</p></div></div></aside></div></div>}

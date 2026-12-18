@@ -1,8 +1,8 @@
 /* =====================================================================
    CHECKOUT / DELIVERY DETAILS PAGE REDESIGN  (mobile only)
    - progress card instead of 4 tiny circles
-   - two clean cards: address form + delivery window
-   - big tappable time slots
+   - two clean cards: address form + automatic delivery
+
    - compact order summary
    - sticky bottom bar: total + "Continue to payment"
    (original GrosGo colours: forest green, lime and warm orange)
@@ -59,31 +59,6 @@
   }
   .co-page .form-panel input::placeholder { color: #98ac92; font-weight: 500; }
   .co-page .form-panel input:focus { background: #fff8e6; border-color: #92bd84; box-shadow: 0 0 0 4px rgba(162, 198, 150,.25); }
-
-  /* ---- delivery window ---- */
-  .co-page .slot-grid { gap: 10px; margin-bottom: 2px; }
-  .co-page .slot {
-    min-height: 58px; padding: 0 14px; gap: 12px; border-radius: 16px;
-    border: 1.5px solid #f9edcc; background: #fff8e6; color: #578548;
-    font-size: 13.5px; font-weight: 700; text-align: left;
-  }
-  .co-page .slot svg:first-child {
-    box-sizing: content-box; flex: none; width: 18px; height: 18px; padding: 9px;
-    border-radius: 13px; background: #fbf2d9; color: #416236; margin-left: 0;
-  }
-  .co-page .slot:not(.selected):after {
-    content: ""; flex: none; margin-left: auto; width: 20px; height: 20px;
-    border-radius: 50%; border: 2px solid #cee1c7;
-  }
-  .co-page .slot.selected {
-    background: linear-gradient(135deg, #fcf4e0, #fdf7e8); border-color: #a2c796;
-    color: #416236; box-shadow: 0 8px 20px rgba(65, 98, 54,.1);
-  }
-  .co-page .slot.selected svg:first-child { background: #fff8e6; }
-  .co-page .slot.selected svg:last-child:not(:first-child) {
-    box-sizing: content-box; flex: none; width: 13px; height: 13px; padding: 5px;
-    border-radius: 50%; background: #416236; color: #fff8e6; margin-left: auto;
-  }
 
   /* ---- order summary ---- */
   .co-page .checkout-aside { gap: 12px; }
@@ -165,3 +140,26 @@
 .payment-discount-row input { flex: 1 1 90px; min-width: 0; min-height: 40px; border-radius: 9px; border: 1px solid var(--line); background: #fffdf6; padding: 0 10px; }
 .payment-discount-row button { min-height: 40px; padding-inline: 11px; }
 .payment-discount-saving { color: #36552d; }
+.co-page .form-grid > label { min-width:0; }
+.co-page .form-grid input { min-width:0; width:100%; }
+.co-region, .co-phone { position:relative; display:block; width:100%; }
+.co-page .co-region select {
+  appearance:none; width:100%; min-height:50px; padding:0 42px 0 14px;
+  background:#fffdf5; color:#254321; border:1px solid #d8dfc8; border-radius:14px;
+  font:inherit; font-size:16px; font-weight:500; cursor:pointer;
+}
+.co-page .co-region select:focus { outline:3px solid #3f6b3a22; border-color:#56864e; }
+.co-region svg,.co-phone > span { position:absolute; top:50%; transform:translateY(-50%); pointer-events:none; }
+.co-region svg { right:15px; }
+.co-phone > span { left:14px; display:none; color:#315830; font-size:16px; padding-right:10px; border-right:1px solid #b8c8ae; }
+.co-phone:is(:focus-within,.populated) > span { display:block; }
+.co-page .co-phone:is(:focus-within,.populated) input { padding-left:66px; }
+.co-page .co-phone input:focus::placeholder { color:transparent; }
+.co-rate {
+  display:flex; gap:12px; align-items:center; padding:16px; margin:14px 0;
+  background:#f2f7e9; color:#254521; border-radius:18px; border:1px solid #d9e6cd;
+}
+.co-rate > svg,.co-rate > b { flex:none; }
+.co-rate > b { margin-left:auto; }
+.co-rate p,.co-rate small { display:block; margin:4px 0 0; font-size:13px; line-height:1.45; color:#46603f; }
+.co-rate button { background:none; color:inherit; padding:6px; border:none; text-decoration:underline; font-weight:700; }

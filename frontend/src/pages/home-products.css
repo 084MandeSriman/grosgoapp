@@ -36,11 +36,22 @@
   color: #263a1f;
 }
 
+.home-product-media {
+  position: relative;
+  margin-block-end: 10px;
+}
+
+.home-product-controls {
+  position: absolute;
+  bottom: 0;
+  right: 0;
+  display: flex;
+}
+
 .home-product-photo {
   display: grid;
-  height: clamp(106px, 12vw, 140px);
+  height: clamp(124px, 12vw, 150px);
   place-items: center;
-  margin-block-end: 10px;
 }
 
 .home-product-photo .product-image {
@@ -70,11 +81,21 @@
   align-items: start;
 }
 
+.home-product-title {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 4px;
+  width: 100%;
+}
+
 .home-product-rating {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  padding: 2px 6px;
+  gap: 2px;
+  padding: 2px 3px;
+  line-height: 1.2;
+  margin-left: auto;
   border-radius: 5px;
   background: #f6f2e8;
   font-size: 11px;
@@ -89,11 +110,12 @@
   display: -webkit-box;
   min-height: 2.55em;
   overflow: hidden;
-  margin: 7px 0 6px;
+  margin: 0 0 7px;
   font-size: clamp(13px, 1.15vw, 16px);
   font-weight: 750;
   line-height: 1.27;
-  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
+  -webkit-line-clamp: 3;
   -webkit-box-orient: vertical;
 }
 
@@ -102,9 +124,8 @@
 }
 
 .home-product-unit {
-  margin: 0 0 12px;
   color: #5b6a57;
-  font-size: 13px;
+  font-size: 11px;
 }
 
 .home-product-bundle-quantity {
@@ -116,36 +137,57 @@
 .home-product-purchase {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 5px;
+  flex-wrap: wrap;
+  gap: 4px;
+  white-space: nowrap;
   width: 100%;
   margin-top: auto;
   font-size: 14px;
+  font-variant-numeric: tabular-nums;
 }
 
 .home-product-add,
 .home-product-stepper {
   display: inline-flex;
-  min-width: 66px;
-  min-height: 40px;
+  min-width: 44px;
+  min-height: 44px;
   align-items: center;
   justify-content: center;
-  border: 1px solid #416236;
-  border-radius: 8px;
-  background: #f5faf2;
-  color: #36552d;
+  border: 1px solid #9ac789;
+  border-radius: 13px;
+  background: #dcf5cd;
+  color: #20592d;
+  box-shadow: 0 3px 8px #21401e22;
   font-size: 13px;
   font-weight: 800;
 }
 
-.home-product-add:hover {
-  background: #e9f2e4;
+.home-product-add:enabled {
+  position: relative;
+  min-width: 32px;
+  min-height: 32px;
+  padding: 0;
+  border-radius: 10px;
+}
+
+/* Extend the tap target without covering more of the image. */
+.home-product-add:enabled::before {
+  content: "";
+  position: absolute;
+  inset: -7px;
+}
+
+.home-product-add:disabled {
+  padding: 0 8px;
+  color: #655d51;
+  background: #f6f2e8;
+  border-color: #e4dcc3;
 }
 
 .home-product-stepper button {
   display: grid;
-  width: 27px;
-  min-height: 38px;
+  width: 44px;
+  min-height: 44px;
   place-items: center;
   padding: 0;
   border: 0;
@@ -154,8 +196,9 @@
   color: inherit;
 }
 
-.home-product-stepper button:hover {
-  background: #e9f2e4;
+.home-product-add:enabled:hover,
+.home-product-stepper button:enabled:hover {
+  background: #c6edb2;
 }
 
 .home-product-stepper output {

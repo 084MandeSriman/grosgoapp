@@ -1,10 +1,10 @@
 import { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { ArrowRight, LockKeyhole, Mail } from "lucide-react";
+import { ArrowRight, LockKeyhole, Mail, MailCheck } from "lucide-react";
 import { api } from "../api.js";
 import { pwMissing, pwMessage } from "../utils/password.js";
 import PasswordInput from "../components/ui/PasswordInput.jsx";
-import "../auth.css";
+import AuthLayout from "./AuthLayout.jsx";
 
 export default function PasswordResetPage({ reset, onReset }) {
   const { hash } = useLocation();
@@ -42,39 +42,40 @@ export default function PasswordResetPage({ reset, onReset }) {
   }
 
   return (
-    <div className="al-reset">
+    <AuthLayout
+      title={sent ? "Check your inbox" : reset ? "Set a new password" : "Forgot your password?"}
+      subtitle={sent ? "Look for an email from GrosGo." : reset ? "Choose a new password for your account." : "Enter your email to get a reset link."}
+      badge={sent ? <MailCheck /> : reset ? <LockKeyhole /> : <Mail />}
+    >
       <form className="al-form" onSubmit={submit}>
-        <img className="al-logo" src="/logo/logo-header.png" alt="GrosGo" />
-        <h1>{reset ? "Set a new password" : "Forgot your password?"}</h1>
         {sent ? (
           <p className="al-sub" role="status">If an account matches that email address, a password reset link will arrive shortly.</p>
         ) : reset && !token ? (
           <p className="al-sub">This reset link is incomplete. <Link className="al-forgot" to="/forgot-password">Request a new link</Link></p>
         ) : (
           <>
-            <p className="al-sub">{reset ? "Choose a new password for your GrosGo account." : "Enter your account email and we’ll send you a reset link."}</p>
             {reset ? (
               <>
-                <label className="al-label">New password
-                  <div className="al-field"><LockKeyhole size={18} /><PasswordInput autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} required /></div>
+                <label className="al-label al-i"><span className="auth-caption">New password</span>
+                  <div className="al-field"><LockKeyhole size={18} /><PasswordInput autoComplete="new-password" placeholder="New password" value={password} onChange={(e) => setPassword(e.target.value)} required /></div>
                 </label>
-                <label className="al-label">Confirm new password
-                  <div className="al-field"><LockKeyhole size={18} /><PasswordInput autoComplete="new-password" value={confirmation} onChange={(e) => setConfirmation(e.target.value)} required /></div>
+                <label className="al-label al-i"><span className="auth-caption">Confirm new password</span>
+                  <div className="al-field"><LockKeyhole size={18} /><PasswordInput autoComplete="new-password" placeholder="Confirm new password" value={confirmation} onChange={(e) => setConfirmation(e.target.value)} required /></div>
                 </label>
               </>
             ) : (
-              <label className="al-label">Email address
-                <div className="al-field"><Mail size={18} /><input type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required /></div>
+              <label className="al-label al-i"><span className="auth-caption">Email address</span>
+                <div className="al-field"><Mail size={18} /><input type="email" placeholder="Email address" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required /></div>
               </label>
             )}
             {error && <div className="al-formerr" role="alert">{error}{reset && <p><Link className="al-forgot" to="/forgot-password">Request a new link</Link></p>}</div>}
-            <button className="al-btn primary" type="submit" disabled={busy}>
+            <button className="al-btn primary al-i" type="submit" disabled={busy}>
               {busy ? "Please wait…" : reset ? "Reset password" : "Send reset link"} <ArrowRight size={17} />
             </button>
           </>
         )}
-        <Link className="al-reset-back al-forgot" to="/login">Back to sign in</Link>
+        <Link className="auth-return al-i" to="/login">Back to sign in</Link>
       </form>
-    </div>
+    </AuthLayout>
   );
 }

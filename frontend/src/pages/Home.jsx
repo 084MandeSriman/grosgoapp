@@ -2,10 +2,11 @@ import { useEffect, useId, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowRight, ChevronLeft, ChevronRight } from "lucide-react";
 import HomeHero from "../sections/home/HomeHero.jsx";
+import FilterChips from "../sections/home/FilterChips.jsx";
 import ProductTile from "../components/ui/ProductTile.jsx";
 import { PRODUCTS, bestSellerProducts, onePoundProducts, sortByPopularity } from "../data/products.js";
 import { CATEGORIES } from "../data/catalog.js";
-import { hideBroken } from "../utils/helpers.js";
+import CollectionGrid from "../sections/home/CollectionGrid.jsx";
 
 function SectionTitle({ title, to }) {
   return (
@@ -71,6 +72,7 @@ function ProductRow({ title, to, items, cart, add, decrement, onAdd }) {
 }
 
 export default function Home({ cart, add, decrement, authenticated, onAdd, userName }) {
+  const [newIn, setNewIn] = useState(false);
   const allProducts = [...PRODUCTS].sort(sortByPopularity);
   const bestSellers = bestSellerProducts(PRODUCTS);
   const budgetProducts = onePoundProducts(allProducts);
@@ -79,27 +81,10 @@ export default function Home({ cart, add, decrement, authenticated, onAdd, userN
   return (
     <>
     <HomeHero />
+    <FilterChips newIn={newIn} onChange={setNewIn} />
     <div className="mx-auto max-w-[1240px] pb-4 md:px-6 md:pb-10">
-      {CATEGORIES.length > 0 && <section className="mt-3 md:mt-6">
-        <SectionTitle title="Shop by collection" />
-        <div className="grid grid-cols-3 gap-x-3.5 gap-y-4 px-6 pt-1 md:grid-cols-8 md:gap-x-3 md:gap-y-5 md:px-0 md:pt-0">
-          {CATEGORIES.map((c, index) => (
-            <Link key={c.slug} to={`/collections/${c.slug}`} className={`group flex min-w-0 flex-col items-center gap-1.5 rounded-[20px] text-center focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-gg-green active:scale-95 ${index >= 7 ? "md:hidden" : ""}`}>
-              <span aria-hidden="true" className="relative grid aspect-square w-full place-items-center overflow-hidden rounded-[20px] bg-gg-cream text-3xl md:w-24 md:max-w-full md:rounded-full md:text-4xl md:shadow-md md:ring-[3px] md:ring-gg-paper">
-                {c.icon}
-                {c.image && <img src={c.image} alt="" loading="lazy" onError={hideBroken} className="absolute inset-0 h-full w-full object-cover motion-safe:transition-transform motion-safe:duration-300 motion-safe:group-hover:scale-105" />}
-              </span>
-              <span className="text-[13px] font-medium leading-tight text-gg-ink md:line-clamp-2 md:font-bold">{c.title}</span>
-            </Link>
-          ))}
-          <Link to="/collections" aria-label="See all collections" className="group hidden flex-col items-center gap-1.5 text-center active:scale-95 md:flex">
-            <span className="grid aspect-square w-24 max-w-full place-items-center rounded-full bg-gradient-to-br from-gg-green to-gg-dark text-gg-paper shadow-lg shadow-gg-green/30 ring-[3px] ring-gg-paper">
-              <ArrowRight size={26} strokeWidth={2.75} className="motion-safe:transition-transform motion-safe:group-hover:translate-x-1" />
-            </span>
-            <span className="rounded-full bg-gg-green/10 px-2.5 py-0.5 text-[13px] font-extrabold leading-tight tracking-wide text-gg-green">See all</span>
-          </Link>
-        </div>
-      </section>}
+      {newIn && <ProductRow title="New in" to="/all-products" items={[...PRODUCTS].sort((a,b) => b.id - a.id).slice(0,12)} {...row} />}
+      <CollectionGrid categories={CATEGORIES} heading={<SectionTitle title={<Link to="/collections">Shop by collection</Link>} />} />
 
       {bestSellers.length > 0 && (
         <ProductRow title="Best sellers" to="/best-sellers" items={bestSellers} {...row} />
