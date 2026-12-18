@@ -52,7 +52,7 @@
 @media (min-width: 900px) {
   .hv-stage { height: clamp(400px, 34vw, 520px); border-radius: 0; }
   .hv-img { left: auto; right: 0; top: 0; width: 66%; height: 100%; font-size: 120px;
-    -webkit-mask-image: linear-gradient(to right, transparent 0, #000 36%); mask-image: linear-gradient(to right, transparent 0, #000 36%); }
+    -webkit-mask-image: linear-gradient(to right, transparent, #0002 22%, #000 48%); mask-image: linear-gradient(to right, transparent, #0002 22%, #000 48%); }
   .hv-copy { position: absolute; left: max(56px, 8vw); top: 50%; transform: translateY(-50%); width: 44%; padding: 0; }
   .hv-copy h1 { font-size: clamp(54px, 5.4vw, 80px); letter-spacing: -3px; margin-bottom: 16px; }
   .hv-copy p { font-size: 20px; margin-bottom: 28px; }
@@ -64,6 +64,7 @@
 @media (prefers-reduced-motion: reduce) { .hv-slide, .hv-img img, .hv-leaf { transition: none !important; animation: none !important; } }
 @media (max-width: 760px) {
   .hv-stage { height: 240px; }
+  .hv-img { -webkit-mask-image:linear-gradient(to top,#000 45%,transparent 90%); mask-image:linear-gradient(to top,#000 45%,transparent 90%); }
   .hv-copy { padding: 20px 18px 0; }
   .hv-copy h1 { font-size: 30px; margin-bottom: 8px; }
   .hv-copy p { font-size: 13.5px; margin-bottom: 14px; }
