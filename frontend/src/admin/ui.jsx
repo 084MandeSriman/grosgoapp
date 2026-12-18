@@ -120,7 +120,7 @@ export function Thumb({ image, art, icon, size = 44 }) {
 }
 
 /* ---------- image upload: click or drag & drop, with live preview ---------- */
-export function ImageUploader({ value, onChange, hint, onBusyChange }) {
+export function ImageUploader({ value, onChange, hint, onBusyChange, compact = false }) {
   const input = useRef(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
@@ -146,17 +146,22 @@ export function ImageUploader({ value, onChange, hint, onBusyChange }) {
         onClick={() => !busy && input.current?.click()}
         onDragOver={(e) => { e.preventDefault(); setDrag(true); }} onDragLeave={() => setDrag(false)}
         onDrop={(e) => { e.preventDefault(); setDrag(false); pick(e.dataTransfer.files?.[0]); }}
-        role="button" tabIndex={0} onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && input.current?.click()}>
+        role="button" aria-label={value ? "Replace product image" : "Choose an image"} aria-disabled={busy} tabIndex={0}
+        onKeyDown={(e) => {
+          if (e.key !== "Enter" && e.key !== " ") return;
+          e.preventDefault();
+          if (!busy) input.current?.click();
+        }}>
         {value && !bad ? <img src={assetUrl(value)} alt="Preview" onError={() => setBad(true)} /> : (
           <div className="ad-drop-empty"><UploadCloud size={30} /><b>Drop an image here</b><span>or click to browse · JPG, PNG, WEBP, GIF · max 5 MB</span></div>
         )}
         {busy && <div className="ad-drop-busy"><Loader2 className="ad-spin" size={26} /><span>Uploading…</span></div>}
       </div>
       <input ref={input} type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden onChange={(e) => pick(e.target.files?.[0])} />
-      <div className="ad-uploader-actions">
+      {(!compact || value) && <div className="ad-uploader-actions">
         <button type="button" className="ad-btn ghost sm" onClick={() => input.current?.click()} disabled={busy}><ImagePlus size={15} />{value ? "Replace image" : "Choose image"}</button>
         {value && <button type="button" className="ad-btn ghost sm danger-text" onClick={() => onChange("")} disabled={busy}><Trash2 size={15} />Remove</button>}
-      </div>
+      </div>}
       {err && <p className="ad-error-text">{err}</p>}
       {bad && value && <p className="ad-error-text">This image could not be loaded.</p>}
       {hint && !err && <small className="ad-hint">{hint}</small>}

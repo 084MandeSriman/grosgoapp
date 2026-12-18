@@ -24,14 +24,31 @@ r.get("/", async (_req, res) => {
 
 r.get("/products", async (req, res) => {
   const page = Math.max(1, Math.min(10000, int(req.query.page, 1)));
-  const search = "%" + str(req.query.q, 120).replace(/[%_\\]/g, "\\$&") + "%";
-  const where = `is_active=1 AND (name LIKE ? OR JSON_UNQUOTE(JSON_EXTRACT(details,'$.sku')) LIKE ? OR 'Default variant' LIKE ?)`;
+  const contains = (value) => "%" + str(value, 120).replace(/[!%_]/g, "!$&") + "%";
+  const sku = "JSON_UNQUOTE(JSON_EXTRACT(details,'$.sku'))";
+  const searchFields = req.query.by === "name" ? ["name"] : req.query.by === "sku" ? [sku] : ["name", sku, "'Default variant'"];
+  const conditions = ["(" + searchFields.map((field) => field + " LIKE ? ESCAPE '!'").join(" OR ") + ")"];
+  const params = searchFields.map(() => contains(req.query.q));
+  if (req.query.catalog !== "1" || req.query.status === "active") conditions.push("is_active=1");
+  if (req.query.catalog === "1" && req.query.status === "inactive") conditions.push("is_active=0");
+  const category = int(req.query.category, 0);
+  if (category > 0) { conditions.push("category_id=?"); params.push(category); }
+  for (const [key, field] of [["type", "productType"], ["vendor", "vendor"], ["tag", "tags"]]) {
+    if (!str(req.query[key], 120)) continue;
+    const match = "JSON_UNQUOTE(JSON_EXTRACT(details,'$." + field + "')) LIKE ? ESCAPE '!'";
+    conditions.push(key === "tag" ? "(" + match + " OR tag LIKE ? ESCAPE '!')" : match);
+    params.push(contains(req.query[key]));
+    if (key === "tag") params.push(contains(req.query[key]));
+  }
+  const where = conditions.join(" AND ");
+  const all = req.query.catalog === "1" && req.query.all === "1";
+  const pagination = all ? "" : " LIMIT 20 OFFSET ?";
   const [rows, [count]] = await Promise.all([
-    query(`SELECT id,name,image,details,price,stock,shop_stock FROM products WHERE ${where} ORDER BY name,id LIMIT 20 OFFSET ?`, [search, search, search, (page - 1) * 20]),
-    query(`SELECT COUNT(*) AS count FROM products WHERE ${where}`, [search, search, search]),
+    query(`SELECT id,name,image,details,price,stock,shop_stock,is_active FROM products WHERE ${where} ORDER BY name,id${pagination}`, all ? params : [...params, (page - 1) * 20]),
+    query(`SELECT COUNT(*) AS count FROM products WHERE ${where}`, params),
   ]);
   res.json({ products: rows.map((row) => ({ id: Number(row.id), name: row.name, image: row.image,
-    sku: parseJson(row.details, {}).sku, price: Number(row.price), stock: row.stock, shop: row.shop_stock })), total: Number(count.count), page });
+    sku: parseJson(row.details, {}).sku, active: Boolean(row.is_active), price: Number(row.price), stock: row.stock, shop: row.shop_stock })), total: Number(count.count), page });
 });
 
 r.get("/history", async (req, res) => {

@@ -1,5 +1,5 @@
 export const storefrontSettings = {
-  general: { name: "GrosGo", supportEmail: "hello@grosgo.co.uk" },
+  general: { name: "GrosGo", supportEmail: "GrosGo.london@outlook.com" },
   shipping: { fee: 2.5, freeFrom: 35, deliverySlots: ["Today, 6pm – 8pm", "Tomorrow, 10am – 12pm", "Tomorrow, 2pm – 4pm"] },
   accounts: { registration: true },
   checkout: { note: "" },

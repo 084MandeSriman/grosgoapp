@@ -1,48 +1,68 @@
-﻿import { useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { ArrowRight } from "lucide-react";
-import { CATEGORIES } from "../../data/catalog.js";
-import "./HomeHero.css";
+import { img, hideBroken } from "../../utils/helpers.js";
+import "../../hero.css";
 
+/* To use your own banner photos: put them in public/hero/ and add  src: "/hero/banner-1.jpg"  to a slide.
+   Best photo: wide, main subject (basket of vegetables) on the RIGHT side. */
 const SLIDES = [
-  { label: "Daily deals", title: ["Great value,", "every day"], cta: "Today's deals", to: "/deals" },
-  { label: "Fresh picks", category: "fresh-produce", title: ["Freshness", "at Your Doorstep"], cta: "Shop now", to: "/collections" },
-  { label: "Spice cupboard", category: "spices", title: ["Spices that feel", "like home"], cta: "Explore spices", to: "/collections" },
+  { title: ["Freshness", "at Your Doorstep"], sub: ["Premium quality groceries", "for a healthier life"], cta: "Shop now", to: "/collections",
+    photo: "photo-1488459716781-31db52582fe9", emoji: "🧺" },
+  { title: ["Spices that feel", "like home"], sub: ["Authentic South Asian flavours,", "delivered fresh"], cta: "Explore spices", to: "/collections",
+    photo: "photo-1596040033229-a9821ebd058d", emoji: "🌶️" },
+  { title: ["Great value,", "every day"], sub: ["Daily deals and combos —", "save more, shop together"], cta: "Today's deals", to: "/deals",
+    photo: "photo-1542838132-92c53300491e", emoji: "🛒" },
 ];
 
 export default function HomeHero() {
+  const navigate = useNavigate();
   const [i, setI] = useState(0);
-  const start = useRef(null);
-  const go = n => setI((n + SLIDES.length) % SLIDES.length);
-  const slide = SLIDES[i];
+  const [touchX, setTouchX] = useState(null);
+  const go = (n) => setI((n + SLIDES.length) % SLIDES.length);
 
-  const photo = slide.category && CATEGORIES.find(c => c.slug === slide.category)?.image;
+  useEffect(() => {
+    const t = setTimeout(() => go(i + 1), 5500);
+    return () => clearTimeout(t);
+  }, [i]);
 
   return (
-    <section className="daily-banner wrap" data-theme-name={slide.category || "deals"} aria-label="Store highlights"
-      onTouchStart={e => { start.current = e.touches.length === 1 ? e.touches[0] : null; }}
-      onTouchCancel={() => { start.current = null; }}
-      onTouchEnd={e => {
-        if (!start.current) return;
-        const dx = e.changedTouches[0].clientX - start.current.clientX;
-        const dy = e.changedTouches[0].clientY - start.current.clientY;
-        start.current = null;
-        if (Math.abs(dx) > Math.max(45, Math.abs(dy))) go(dx < 0 ? i + 1 : i - 1);
-      }}>
-      <img key={slide.label} className={photo ? "daily-photo category-photo" : "daily-photo"} src={photo || "/auth-basket.webp"} alt=""
-        draggable="false" onError={e => {
-          if (!e.currentTarget.src.endsWith("/auth-basket.webp")) e.currentTarget.src = "/auth-basket.webp";
-        }} />
-      <div key={i} className="daily-copy">
-        <small>{slide.label}</small>
-        <h1>{slide.title[0]}<br /><span>{slide.title[1]}</span></h1>
-        <Link to={slide.to}>{slide.cta} <ArrowRight size={16} aria-hidden="true" /></Link>
-      </div>
-      <div className="daily-pager">
-        {SLIDES.map((s,n) => <button key={s.label} type="button" aria-label={s.label}
-          aria-pressed={n === i} onClick={() => go(n)} />)}
+    <section className="hv">
+      <div
+        className="hv-stage"
+        onTouchStart={(e) => setTouchX(e.touches[0].clientX)}
+        onTouchEnd={(e) => {
+          if (touchX === null) return;
+          const d = e.changedTouches[0].clientX - touchX;
+          if (Math.abs(d) > 45) go(d < 0 ? i + 1 : i - 1);
+          setTouchX(null);
+        }}
+      >
+        {SLIDES.map((s, n) => (
+          <div key={n} className={`hv-slide ${n === i ? "on" : ""}`} aria-hidden={n !== i}>
+            <div className="hv-img">
+              <span>{s.emoji}</span>
+              <img src={s.src || img(s.photo, 1400)} alt="" loading={n === 0 ? "eager" : "lazy"} onError={hideBroken} />
+            </div>
+
+            <div className="hv-copy">
+              <h1><span>{s.title[0]}</span><span>{s.title[1]}</span></h1>
+              <p>{s.sub[0]}<br />{s.sub[1]}</p>
+              <button className="hv-btn" onClick={() => navigate(s.to)}>{s.cta} <ArrowRight size={17} /></button>
+            </div>
+
+          </div>
+        ))}
+
+        <img className="hv-leaf l1" src="/logo/leaf.png" alt="" aria-hidden="true" />
+        <img className="hv-leaf l2" src="/logo/leaf.png" alt="" aria-hidden="true" />
+
+        <div className="hv-dots">
+          {SLIDES.map((_, n) => (
+            <button key={n} className={n === i ? "on" : ""} onClick={() => go(n)} aria-label={`Banner ${n + 1}`} />
+          ))}
+        </div>
       </div>
     </section>
   );
 }
-

@@ -163,3 +163,18 @@
 .co-rate > b { margin-left:auto; }
 .co-rate p,.co-rate small { display:block; margin:4px 0 0; font-size:13px; line-height:1.45; color:#46603f; }
 .co-rate button { background:none; color:inherit; padding:6px; border:none; text-decoration:underline; font-weight:700; }
+
+.delivery-address-field { position: relative; display: grid; min-width: 0; gap: 6px; align-content: start; }
+.delivery-address-results { position: absolute; z-index: 12; inset-inline: 0; top: calc(100% + 4px); max-height: 230px; overflow: auto; border: 1px solid #e4dcc4; border-radius: 12px; background: #fffaf0; box-shadow: 0 8px 20px #26342324; padding: 5px; }
+.delivery-address-results button { display: flex; align-items: center; gap: 8px; width: 100%; padding: 8px; border: 0; border-radius: 7px; background: transparent; text-align: start; color: var(--ink); overflow-wrap: anywhere; }
+.delivery-address-results button:hover, .delivery-address-results button:focus-visible { background: #ebf2e5; }
+.delivery-address-results button svg { flex: none; color: #416236; }
+.delivery-address-results small { display: block; font-size: 11px; color: #4d6248; }
+.delivery-address-results > small { padding: 5px 8px; }
+
+.delivery-address-field.span-2 .delivery-address-results { position: static; margin-top: -2px; max-height: 250px; padding: 4px; box-shadow: none; }
+.delivery-address-field.span-2 .delivery-address-results button { border: 1px solid #dddccf; background: #f4f3ec; margin-bottom: 3px; padding: 10px; }
+.delivery-address-field.span-2 .delivery-address-results button:hover,
+.delivery-address-field.span-2 .delivery-address-results button:focus-visible { background: #e9f0e2; border-color: #9eb694; }
+
+.delivery-address-field.span-2 .delivery-address-results button { min-height: 40px; padding: 8px 12px; font-size: 14px; line-height: 1.35; }

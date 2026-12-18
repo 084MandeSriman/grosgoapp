@@ -1,9 +1,10 @@
 import { useState } from "react";
+import { ChevronRight, CirclePlus, MapPin, Package, Tag, Truck } from "lucide-react";
 import {
-  Check, EditDialog, Field, gbp, NumberField, ProductPicker, recordId, replaceRecord,
-  SelectField, TextArea, TextField, TimeFields, toggleValue, weightOptions,
+  blankRate, Check, EditDialog, Field, gbp, NumberField, ProductPicker, RateFields, recordId, replaceRecord,
+  SelectField, ShippingDialog, ShippingNameField, ShippingRatePreview, TextArea, TextField, TimeFields, toggleValue, weightOptions, ZoneFields,
 } from "./ShippingFields.jsx";
-import { Actions, confirmed } from "./ShippingProfile.jsx";
+import { Actions, confirmed, rateValidator, ShippingDestinationIcon } from "./ShippingProfile.jsx";
 
 const blankLocal = () => ({ enabled: false, mode: "postcode", unit: "mi", neighbours: false, zones: [] });
 const blankPickup = () => ({ enabled: false, processing: null, transferProcessing: null, sources: [], exclusions: [], instructions: "" });
@@ -172,17 +173,115 @@ export function CalendarEditor({ calendar, update }) {
   </section>;
 }
 
-export function ReferenceProfile({ reference }) {
-  return <section className="shipping-box shipping-stack">
-    <h2>Manage shipping profile</h2><p>Reference mode · This fixture does not affect checkout.</p>
-    <Field label="Profile name" value={reference.name} readOnly maxLength={128} />
-    <p>Customers won’t see this · {reference.name.length}/128</p>
-    <h3>Products</h3><p>{reference.productCount} products in the reference · Actual assignments unavailable</p>
-    <h3>Fulfill from</h3><div className="shipping-box"><b>{reference.origin.name}</b><p>{reference.origin.address}</p></div>
-    <h3>Ship to</h3><div className="shipping-zone"><h4>{reference.zone}</h4><p>{reference.destination} · Exact subdivisions unavailable</p>
-      <div className="shipping-row"><span>{reference.express.name} · {reference.express.min}–{reference.express.max} business days</span><b>{gbp(reference.express.price)}</b></div>
-      <details><summary>{reference.calculated.provider} · 1 service · Handling fee {reference.calculated.percent}% · Calculated transit time</summary>
-        <p>{reference.calculated.service} · Calculated · Reference only</p></details></div>
-    <h3>Not fulfilling from</h3><div className="shipping-box"><b>{reference.inactive.name} · Inactive</b><p>{reference.inactive.address}</p></div>
-  </section>;
+export function ReferenceProfile({ reference, profiles, collections, config, data, onCreate }) {
+  const [preview, setPreview] = useState(null);
+  const [newRate, setNewRate] = useState(null);
+  const close = () => setPreview(null);
+  const { calculated, express } = reference;
+  const previewTitles = { zone: "Shipping zone preview", rate: "Shipping option preview", express: "Express shipping option" };
+  return <article className="shipping-profile-layout">
+    <div className="ad-users-head">
+      <div><h2>Manage shipping profile</h2><small>Reference profile. Create a custom profile to configure checkout rates.</small></div>
+      <Actions label="Profile actions"><button type="button" className="ad-btn" onClick={() => onCreate()}>Create custom profile</button></Actions>
+    </div>
+    <section className="shipping-box shipping-profile-card">
+      <ShippingNameField label="Profile name" value={reference.name} />
+    </section>
+    <section className="shipping-stack">
+      <h3>Products</h3>
+      <button type="button" className="shipping-box shipping-profile-card shipping-profile-row" onClick={() => setPreview("products")}>
+        <Tag size={18} /><span>Browse catalog products</span><ChevronRight size={17} />
+      </button>
+    </section>
+    <section className="shipping-stack">
+      <h3>Fulfill from</h3>
+      <div className="shipping-box shipping-profile-card shipping-profile-row">
+        <MapPin size={18} /><span><strong>{reference.origin.name}</strong><small>{reference.origin.address}</small></span>
+      </div>
+    </section>
+    <section className="shipping-stack">
+      <h3>Ship to</h3>
+      <div className="shipping-profile-zone">
+        <div className="shipping-profile-row shipping-profile-zone-header">
+          <ShippingDestinationIcon country="GB" /><span><strong>{reference.zone}</strong><small>{reference.destination}</small></span>
+          <Actions label={"Actions for " + reference.zone}>
+            <button type="button" className="ad-btn" onClick={() => setPreview("zone")}>View zone</button>
+          </Actions>
+        </div>
+        <div className="shipping-profile-row shipping-profile-rate">
+          <Truck size={18} /><span><strong>{express.name}</strong><small>{express.min}&ndash;{express.max} business days</small></span>
+          <span className="shipping-price">{gbp(express.price)}</span>
+          <Actions label={"Actions for " + express.name}>
+            <button type="button" className="ad-btn" onClick={() => setPreview("express")}>View option</button>
+          </Actions>
+        </div>
+        <div className="shipping-profile-row shipping-profile-rate">
+          <span className="shipping-carrier-icon"><Package size={16} /></span>
+          <details className="shipping-profile-service"><summary><strong>{calculated.provider}</strong>
+            <small>1 service &middot; Handling fee {calculated.percent}% &middot; Calculated transit time</small>
+          </summary><p>{calculated.service}</p></details>
+          <span className="shipping-price">Calculated</span>
+          <Actions label={"Actions for " + calculated.provider}>
+            <button type="button" className="ad-btn" onClick={() => setPreview("rate")}>View option</button>
+          </Actions>
+        </div>
+        <button type="button" className="ad-btn shipping-profile-rate-add" onClick={() => {
+          setNewRate({ ...blankRate(), price: 0 });
+          setPreview("add-rate");
+        }}><CirclePlus size={17} aria-hidden="true" /> Add shipping option</button>
+      </div>
+    </section>
+    <section className="shipping-stack">
+      <h3>Not fulfilling from</h3>
+      <div className="shipping-box shipping-profile-card shipping-profile-row">
+        <MapPin size={18} /><span><strong>{reference.inactive.name}</strong><small>{reference.inactive.address}</small></span>
+        <span className="shipping-price">Inactive</span>
+      </div>
+    </section>
+    {preview === "products" && <ProductPicker catalog selected={[]} profiles={profiles} collections={collections} onClose={close} onDone={(items) => { close(); onCreate(items); }} />}
+    {preview === "add-rate" && <EditDialog title="Add shipping option" variant="shipping-option-dialog" value={newRate}
+      onClose={close} validate={rateValidator} onDone={(rate) => { setNewRate(rate); setPreview("add-zone"); }}>
+      {(draft, setDraft) => <RateFields draft={draft} setDraft={setDraft} connected={data.capabilities.carrier && config.integrations.carrier} providers={data.capabilities.providers} />}
+    </EditDialog>}
+    {preview === "add-zone" && <EditDialog title="Choose destinations for the new shipping option" variant="shipping-zone-dialog"
+      value={{ id: recordId(), name: reference.zone, destinations: [], rates: [newRate] }} onClose={close}
+      validate={({ destinations }) => { if (!destinations.length) throw Error("Choose at least one destination."); }}
+      onDone={(zone) => {
+        const origin = config.locations.find(({ name, active, online }) => name === reference.origin.name && active && online);
+        close();
+        onCreate([], [{ id: recordId(), name: reference.origin.name, locations: origin ? [origin.id] : [], zones: [zone] }]);
+      }}>
+      {(draft, setDraft) => <ZoneFields draft={draft} setDraft={setDraft} countries={data.countries} subdivisions={data.subdivisions} markets={config.markets} />}
+    </EditDialog>}
+    {previewTitles[preview] && <ShippingDialog title={previewTitles[preview]} onClose={close} variant={preview === "zone" ? "shipping-zone-dialog" : "shipping-option-dialog"}>
+      <div className="shipping-stack">
+        {preview === "zone" && <>
+          <ShippingNameField label="Zone name" value={reference.zone} />
+          <section className="shipping-region-picker">
+            <h4>Regions</h4>
+            <div className="shipping-profile-row"><span aria-hidden="true">&#127468;&#127463;</span><span>{reference.destination}</span></div>
+            <small>Exact region selections are unavailable in the reference.</small>
+          </section>
+        </>}
+        {preview === "express" && <>
+          <section className="shipping-box"><Field label="Name" value={express.name} readOnly /></section>
+          <section className="shipping-box shipping-stack"><div className="shipping-rate-fields">
+            <Field label="Rate type" value="Flat" readOnly />
+            <Field label="Price" value={gbp(express.price)} readOnly />
+            <Field label="Transit time" value={express.min + " to " + express.max + " business days"} readOnly />
+          </div><h4>Example at checkout</h4>
+          <ShippingRatePreview name={express.name} transit={express} price={gbp(express.price)} /></section>
+        </>}
+        {preview === "rate" && <>
+          <Field label="Name" value={calculated.provider} readOnly />
+          <div className="shipping-grid"><Field label="Rate type" value="Carrier or app calculated" readOnly /><Field label="Carrier or app" value={calculated.provider} readOnly /></div>
+          <Field label="Shipping service" value={calculated.service} readOnly />
+          <Check checked disabled>Automatically include new services when available</Check>
+          <div className="shipping-grid"><Field label="Handling fee (%)" value={calculated.percent} readOnly /><Field label="Fixed handling fee (GBP)" value="0.00" readOnly /></div>
+          <h4>Example at checkout</h4><div className="shipping-checkout-preview"><strong>{calculated.service}</strong><span className="shipping-price">Calculated</span></div>
+        </>}
+        <div className="ad-settings-actions"><button type="button" className="ad-btn" onClick={close}>Close</button></div>
+      </div>
+    </ShippingDialog>}
+  </article>;
 }

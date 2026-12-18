@@ -7,9 +7,9 @@ import "./products-workspace.css";
 
 const COLUMNS = [
   ["status", "Status"], ["inventory", "Inventory"], ["category", "Category"],
-  ["channels", "Channel"], ["catalogue", "Catalogue"], ["type", "Product type"], ["vendor", "Vendor"], ["price", "Price"],
+  ["channels", "Channel"], ["catalogue", "Catalogue"], ["type", "Product type"], ["vendor", "Vendor"],
 ];
-const PAGE_SIZE = 20;
+const PAGE_SIZE = 10;
 const percent = new Intl.NumberFormat("en-GB", { style: "percent", maximumFractionDigits: 1 });
 const number = new Intl.NumberFormat("en-GB", { maximumFractionDigits: 1 });
 
@@ -58,16 +58,16 @@ function Summary({ data, error, period, onPeriodChange }) {
     {error ? <div className="ad-alert error" role="alert">{error}</div>
       : !current ? <div className="products-insights-loading" role="status">Loading product performance…</div>
       : <dl aria-live="polite">
-        <div><dt title="Both periods use current stock to estimate sell-through.">Estimated sell-through</dt>
-          <dd>{current.sellThrough == null ? "No inventory data" : percent.format(current.sellThrough)}</dd>
+        <div><dt title="Uses current stock and units from orders with confirmed payments.">Estimated sell-through</dt>
+          <dd>{current.sellThrough == null ? "No confirmed sales" : percent.format(current.sellThrough)}</dd>
           {previous?.sellThrough != null && <dd className="products-comparison">{comparison} · {percent.format(previous.sellThrough)}</dd>}</div>
         <div><dt title="Current stock for products with sales, divided by their average daily sales for the selected period.">Estimated days of stock</dt>
-          <dd>{current.inventoryDays == null ? "No sales data" : number.format(current.inventoryDays)}</dd>
+          <dd>{current.inventoryDays == null ? "No confirmed sales" : number.format(current.inventoryDays)}</dd>
           {previous?.inventoryDays != null && <dd className="products-comparison">{comparison} · {number.format(previous.inventoryDays)} days</dd>}</div>
-        <div><dt title="Revenue bands based on each product's contribution to sales.">ABC product revenue</dt>
+        <div><dt title="Gross product revenue from orders with confirmed payments, before discounts and delivery charges.">ABC product revenue</dt>
           <dd className="products-revenue">{current.abc ? Object.entries(current.abc).map(([key, value]) =>
-            <span key={key}><b>{key}</b> {money(value)}</span>) : "No sales data"}</dd>
-          {previous && <dd className="products-comparison">{comparison} · {money(previous.revenue)} total</dd>}</div>
+            <span key={key}><b>{key}</b> {money(value)}</span>) : "No confirmed sales"}</dd>
+          {previous?.abc && <dd className="products-comparison">{comparison} · {money(previous.revenue)} total</dd>}</div>
       </dl>}
   </section>;
 }
@@ -133,7 +133,6 @@ function ProductCell({ column, product }) {
     case "catalogue": return "GrosGo";
     case "type": return product.details?.productType || "—";
     case "vendor": return product.details?.vendor || "—";
-    case "price": return money(product.price);
   }
 }
 
@@ -156,6 +155,7 @@ export default function Products() {
   const [selected, setSelected] = useState([]);
   const [columns, setColumns] = useState(COLUMNS.map(([key]) => key));
   const [form, setForm] = useState(null);
+  const [viewing, setViewing] = useState(null);
   const [deleting, setDeleting] = useState(null);
   const [importing, setImporting] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -251,8 +251,14 @@ export default function Products() {
     finally { setBusy(false); }
   }
 
-  if (form) return <ProductForm product={form.id ? form : null} categories={categories}
-    onClose={() => setForm(null)} onSaved={() => { setForm(null); refresh(); }} />;
+  if (form) return <ProductForm key={form.id ? "edit-" + form.id : "add"} product={form.id ? form : null} categories={categories}
+    onClose={() => { setForm(null); setViewing(null); }} onSaved={(saved) => {
+      if (viewing) setViewing({ ...viewing, ...saved });
+      setForm(null);
+      refresh();
+    }} />;
+  if (viewing) return <ProductForm key={"view-" + viewing.id} product={viewing} categories={categories} readOnly
+    onClose={() => setViewing(null)} onEdit={() => setForm(viewing)} />;
 
   const displayedColumns = COLUMNS.filter(([key]) => columns.includes(key));
   const hasFilter = debouncedQuery || category || status;
@@ -260,7 +266,6 @@ export default function Products() {
     <header className="ad-page-head products-workspace-head">
       <h1><span><Package size={22} /></span>Products</h1>
       <div className="products-actions">
-        <a className="ad-btn ghost" href="/all-products" target="_blank" rel="noreferrer"><Eye size={16} />View store</a>
         <button className="ad-btn ghost" disabled={busy || !categories.length} onClick={() => setImporting(true)}><Upload size={16} />Import</button>
         <button className="ad-btn ghost" disabled={busy || loading || !data?.total} onClick={exportProducts}><Download size={16} />Export</button>
         <button className="ad-btn primary" onClick={() => setForm({})} disabled={!categories.length}><Plus size={17} />Add product</button>
@@ -275,7 +280,7 @@ export default function Products() {
         <label className="ad-search"><Search size={16} /><input type="search" value={query}
           onChange={(event) => changeFilter(setQuery, event.target.value)} placeholder="Search name, SKU or barcode…" aria-label="Search products" /></label>
         <select value={category} onChange={(event) => changeFilter(setCategory, event.target.value)} aria-label="Filter by category">
-          <option value="">All categories</option>{categories.map((row) => <option key={row.id} value={row.id}>{row.title}</option>)}
+          <option value="">All collections</option>{categories.map((row) => <option key={row.id} value={row.id}>{row.title}</option>)}
         </select>
         <select value={sort} onChange={(event) => changeFilter(setSort, event.target.value)} aria-label="Sort products">
           <option value="newest">Newest first</option><option value="name">Name A–Z</option><option value="stock">Lowest stock</option>
@@ -307,12 +312,12 @@ export default function Products() {
               <td><input type="checkbox" checked={selected.includes(product.id)} aria-label={`Select ${product.name}`}
                 onChange={(event) => setSelected((current) => event.target.checked ? [...current, product.id] : current.filter((id) => id !== product.id))} /></td>
               <td><div className="ad-cell-product"><Thumb image={product.image} art={product.art} size={36} />
-                <div><button className="products-name" onClick={() => setForm(product)}>{product.name}</button>
+                <div><button className="products-name" onClick={() => setViewing(product)}>{product.name}</button>
                 </div>
               </div></td>
               {displayedColumns.map(([key]) => <td key={key}><ProductCell column={key} product={product} /></td>)}
               <td className="actions">
-                {product.isActive && product.categoryActive && <a className="ad-icon-btn" href={`/products/${product.id}`} target="_blank" rel="noreferrer" title="View product" aria-label={`View ${product.name}`}><Eye size={16} /></a>}
+                <button type="button" className="ad-icon-btn" onClick={() => setViewing(product)} title="View product" aria-label={`View ${product.name}`}><Eye size={16} /></button>
                 <button className="ad-icon-btn" title="Edit" aria-label={`Edit ${product.name}`} onClick={() => setForm(product)}><Pencil size={16} /></button>
                 <button className="ad-icon-btn danger" title="Delete" aria-label={`Delete ${product.name}`} onClick={() => setDeleting(product)}><Trash2 size={16} /></button>
               </td>

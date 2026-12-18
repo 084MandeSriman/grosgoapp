@@ -5,6 +5,7 @@ import "../checkout.css";
 import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
 import { Check, ChevronsRight, ChevronUp, ChevronDown, Truck, Leaf } from "lucide-react";
+import DeliveryAddressField from "../components/ui/DeliveryAddressField.jsx";
 import CheckoutSteps from "../components/ui/CheckoutSteps.jsx";
 import BackButton from "../components/ui/BackButton.jsx";
 import OrderSummary from "../components/ui/OrderSummary.jsx";
@@ -88,7 +89,7 @@ export default function CheckoutPage({ subtotal, cart = {}, destination }) {
   const navigate = useNavigate();
   const [sumOpen, setSumOpen] = useState(false);
   const [delivery, setDelivery] = useState({
-    name: "", country: "GB", phone: "", region: "", instructions: "",
+    name: "", country: "GB", phone: "", instructions: "",
     address: destination?.line || "", city: destination?.city || "London", postcode: destination?.postcode || "",
   });
   const [error, setError] = useState("");
@@ -108,6 +109,11 @@ export default function CheckoutPage({ subtotal, cart = {}, destination }) {
     document.body.classList.add("has-co-sticky");
     return () => document.body.classList.remove("has-co-sticky");
   }, []);
+
+  function selectAddress(changes) {
+    setDelivery((previous) => ({ ...previous, ...changes }));
+    setError("");
+  }
 
   function continueToPayment() {
     if (!document.getElementById("co-form").reportValidity()) return false;
@@ -153,17 +159,15 @@ export default function CheckoutPage({ subtotal, cart = {}, destination }) {
                   value={delivery.phone} onChange={e=>update("phone",phoneDigits(e.target.value))} />
               </span>
             </label>
-            <label className="span-2">Address<input required={automatic} value={delivery.address} onChange={e=>update("address",e.target.value)} placeholder="House number and street" autoComplete="street-address"/></label>
-            <label>Town / city<input required value={delivery.city} onChange={e=>update("city",e.target.value)} autoComplete="address-level2"/></label>
-            <label>Postcode<input id="delivery-postcode" required={automatic} maxLength={9} value={delivery.postcode} onChange={e=>update("postcode",e.target.value.toUpperCase())} placeholder="TW13 5BS" autoComplete="postal-code"/></label>
-            <label className="span-2">Region
-              <span className="co-region">
-                <select value={delivery.region} onChange={e=>update("region",e.target.value)} autoComplete="address-level1">
-                  <option value="">Select region</option><option value="ENG">England</option>
-                  <option value="SCT">Scotland</option><option value="WLS">Wales</option><option value="NIR">Northern Ireland</option>
-                </select><ChevronDown size={18} aria-hidden="true"/>
-              </span>
-            </label>
+            <DeliveryAddressField className="span-2" label="Address" field="address" country={delivery.country}
+              required={automatic} value={delivery.address} onChange={(value) => update("address", value)}
+              onSelect={selectAddress} placeholder="House number and street" autoComplete="street-address" />
+            <DeliveryAddressField label="Town / city" field="city" country={delivery.country}
+              required value={delivery.city} onChange={(value) => update("city", value)}
+              onSelect={selectAddress} autoComplete="address-level2" />
+            <DeliveryAddressField id="delivery-postcode" label="Postcode" field="postcode" country={delivery.country}
+              required={automatic} maxLength={9} value={delivery.postcode} onChange={(value) => update("postcode", value.toUpperCase())}
+              onSelect={selectAddress} placeholder="TW13 5BS" autoComplete="postal-code" />
             <label className="span-2">Delivery instructions (optional)<input maxLength={500} value={delivery.instructions} onChange={e=>update("instructions",e.target.value)}/></label>
           </div>
         </div>

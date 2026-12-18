@@ -39,22 +39,17 @@ const collectionStyles = `
     overflow:hidden;
     margin-top:14px;
     padding:clamp(22px,6vw,36px) 0 16px;
-    background:radial-gradient(ellipse at 102% -4%,#f2efc9,transparent 27%),linear-gradient(115deg,#fffcf6,#fff8e9);
     color:var(--navy);
   }
   .gg-collection-grid { margin-inline:4.5%; padding-top:10px; }
   .gg-collection-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:clamp(9px,2.3vw,18px) clamp(7px,1.9vw,16px); }
   .gg-collection-grid > a.collection-card {
     display:flex; flex-direction:column; overflow:hidden; color:var(--navy);
-    background:linear-gradient(115deg,#fffdf8,#fff6e5); border:1px solid white;
-    border-radius:clamp(16px,4.5vw,26px); box-shadow:0 4px 10px #79501424,0 1px 3px #79501412;
+    background:#fff; border:1px solid #e3e7db;
+    border-radius:clamp(16px,4.5vw,26px);
     transition:transform .2s ease;
   }
   .gg-collection-art { display:grid; place-items:center; position:relative; isolation:isolate; aspect-ratio:1.13; overflow:hidden; font-size:32px; }
-  .gg-collection-art::before {
-    content:""; position:absolute; inset:10% 10% 6%; z-index:-1; border-radius:50%; background:linear-gradient(135deg,#edeebd,#ffebaf);
-  }
-  .gg-collection-grid > a:nth-child(even) .gg-collection-art::before { background:linear-gradient(135deg,#fff0be,#ffdd9b); }
   .gg-collection-art img {
     position:absolute; width:100%; height:100%; object-fit:cover; mix-blend-mode:multiply;
     filter:brightness(1.06);

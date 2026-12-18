@@ -5,7 +5,7 @@ const sampleProfile = { id: "sample", name: "Shipping UI test profile", items: [
 const fixture = {
   version: 0, productCounts: { general: 21, sample: 0 }, collections: [],
   countries: { GB: "United Kingdom" }, subdivisions: { GB: { ENG: "England", SCT: "Scotland" } },
-  reference: { origin: {}, inactive: {}, express: {}, calculated: {} },
+  reference: { name: "Evri Only Groceries", zone: "Europe", origin: { name: "GrosGo Sutton" }, inactive: {}, express: { name: "Express", price: 6.99, min: 1, max: 3 }, calculated: { provider: "DPD UK" } },
   capabilities: { carrier: false, geocoding: false },
   config: {
     enabled: false, defaultLocation: "sutton", markets: ["GB"], profiles: [general, sampleProfile],
@@ -27,6 +27,11 @@ async function open(page, { conflict = false } = {}) {
     if (url.pathname.endsWith("/me")) return route.fulfill({ json: { user: { role: "admin", name: "Test admin", email: "shipping@example.invalid" } } });
     if (url.pathname.endsWith("/admin/settings")) return route.fulfill({ json: { settings: { shipping: { fee: 2.5, freeFrom: 35, deliverySlots: ["Tomorrow"] } } } });
     if (url.pathname.endsWith("/admin/settings/shipping/products")) {
+      if (url.searchParams.get("all") === "1") {
+        const products = [{ id: 1, name: "Apples", sku: "APPLE" }, { id: 21, name: "Pears", sku: "PEAR" }]
+          .filter(({ name }) => name.toLowerCase().includes((url.searchParams.get("q") ?? "").toLowerCase()));
+        return route.fulfill({ json: { products, total: products.length } });
+      }
       const second = url.searchParams.get("page") === "2" || url.searchParams.get("q") === "Pears";
       return route.fulfill({ json: { total: 21, products: [
         second ? { id: 21, name: "Pears", sku: "PEAR" } : { id: 1, name: "Apples", sku: "APPLE" },
@@ -62,17 +67,16 @@ test("admin creates and saves a custom profile, and discards later changes", asy
   await expect(page.getByLabel("Profile name", { exact: true })).toHaveValue("Groceries");
 });
 
-test("variant selections survive paging and searching; Escape discards and restores focus", async ({ page }) => {
+test("product selections survive searching; Escape discards and restores focus", async ({ page }) => {
   const saved = await open(page);
   await page.getByRole("button", { name: /Shipping UI test profile/ }).click();
   const trigger = page.getByRole("button", { name: /product assignments/ });
   await trigger.click();
   let dialog = page.getByRole("dialog");
   await dialog.getByRole("checkbox", { name: "Select Apples" }).check();
-  await dialog.getByRole("button", { name: "Next", exact: true }).click();
   await dialog.getByRole("checkbox", { name: "Select Pears" }).check();
   await dialog.getByLabel("Search by product, variant title or SKU").fill("Pears");
-  await expect(dialog.getByText("2 products selected · 2 default variants")).toBeVisible();
+  await expect(dialog.getByText("2 products selected", { exact: true })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
   await expect(trigger).toBeFocused();
@@ -142,19 +146,68 @@ test("locations preserve the default and save a new storefront address", async (
   await page.getByRole("link", { name: "Locations", exact: true }).click();
   await expect(page.getByLabel("Default fulfillment location")).toHaveValue("sutton");
   await page.getByRole("link", { name: "GrosGo Sutton", exact: true }).click();
-  await expect(page.getByRole("checkbox", { name: "Use inventory at this location to fulfill online orders" })).toBeDisabled();
+  await expect(page.getByRole("switch", { name: "Use inventory at this location to fulfill online orders" })).toHaveCount(0);
   await page.getByRole("link", { name: "← Locations" }).click();
   await page.getByRole("link", { name: "Add location" }).click();
   await page.getByLabel("Name", { exact: true }).fill("Test storefront");
   await page.getByRole("button", { name: "Edit location address" }).click();
-  const dialog = page.getByRole("dialog", { name: "Location address" });
-  await dialog.getByLabel("Address line 1").fill("Example Road");
-  await dialog.getByLabel("Town or city").fill("Feltham");
-  await dialog.getByLabel("Postcode").fill("TW13 5BS");
-  await dialog.getByRole("button", { name: "Done", exact: true }).click();
-  await page.getByRole("checkbox", { name: "Show storefront" }).check();
+  const dialog = page.getByRole("dialog", { name: "Edit location address" });
+  await dialog.getByLabel("Country/region").selectOption("IN");
+  await expect(dialog.getByLabel("Calling code")).toHaveValue("IN");
+  await page.route("**/api?q=*", async (route) => {
+    expect(new URL(route.request().url()).searchParams.get("countrycode")).toBe("IN");
+    await route.fulfill({ json: { features: [
+      { properties: { countrycode: "GB", street: "Example Road", city: "Feltham", postcode: "TW13 5BS" } },
+      { properties: { countrycode: "IN", housenumber: "10", street: "Example Road", city: "Mumbai", postcode: "400001" } },
+    ] } });
+  });
+  await dialog.getByLabel("Address", { exact: true }).fill("Example Road");
+  await dialog.getByRole("button", { name: "10 Example Road, Mumbai, 400001, India" }).click();
+  await expect(dialog.getByRole("textbox", { name: "City", exact: true })).toHaveValue("Mumbai");
+  await expect(dialog.getByRole("textbox", { name: "Postcode", exact: true })).toHaveValue("400001");
+  await dialog.getByRole("button", { name: "Save", exact: true }).click();
+  const storefront = page.getByRole("switch", { name: "Show storefront" });
+  await storefront.click();
+  await expect(storefront).toHaveAttribute("aria-checked", "true");
   await page.getByRole("button", { name: "Save location" }).click();
   await expect(page.getByRole("heading", { name: "Test storefront", exact: true })).toBeVisible();
-  expect(saved().config.locations.at(-1)).toMatchObject({ name: "Test storefront", storefront: true,
-    addressFields: { address1: "Example Road", city: "Feltham", postcode: "TW13 5BS" } });
+  expect(saved().config.locations.at(-1)).toMatchObject({ name: "Test storefront", storefront: true, country: "IN",
+    addressFields: { address1: "10 Example Road", city: "Mumbai", postcode: "400001" } });
+});
+
+test("reference profile browses the live catalog with shipping profile names", async ({ page }) => {
+  const saved = await open(page);
+  await page.getByRole("button", { name: /Evri Only Groceries/ }).click();
+  const response = page.waitForResponse((item) => item.url().includes("all=1"));
+  await page.getByRole("button", { name: "Browse catalog products" }).click();
+  await response;
+  const dialog = page.getByRole("dialog", { name: "Manage products" });
+  await expect(dialog.getByRole("row", { name: /Apples.*General/ })).toBeVisible();
+  await expect(dialog.getByRole("row", { name: /Pears.*General/ })).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Next", exact: true })).toHaveCount(0);
+  await dialog.getByRole("checkbox", { name: "Select all matching products" }).check();
+  await expect(dialog.getByRole("checkbox", { name: "Select Pears", exact: true })).toBeChecked();
+  await dialog.getByRole("button", { name: "Done" }).click();
+  await page.getByRole("dialog", { name: "Create custom profile" }).getByRole("button", { name: "Done" }).click();
+  await page.getByRole("button", { name: "Save shipping settings" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Shipping settings saved." })).toBeVisible();
+  expect(saved().config.profiles.at(-1)).toMatchObject({ name: "Evri Only Groceries", items: [1, 21] });
+});
+
+test("reference shipping option opens the editor and can be saved to a custom profile", async ({ page }) => {
+  const saved = await open(page);
+  await page.getByRole("button", { name: /Evri Only Groceries/ }).click();
+  await page.getByRole("button", { name: "Add shipping option" }).click();
+  const editor = page.getByRole("dialog", { name: "Add shipping option" });
+  await editor.getByLabel("Customer-facing name").fill("Local Express");
+  await editor.getByLabel(/Price/).fill("6.99");
+  await expect(editor.getByText(/6\.99$/)).toBeVisible();
+  await editor.getByRole("button", { name: "Done" }).click();
+  const destinations = page.getByRole("dialog", { name: "Choose destinations for the new shipping option" });
+  await destinations.getByRole("checkbox", { name: "United Kingdom" }).check();
+  await destinations.getByRole("button", { name: "Done" }).click();
+  await page.getByRole("dialog", { name: "Create custom profile" }).getByRole("button", { name: "Done" }).click();
+  await page.getByRole("button", { name: "Save shipping settings" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Shipping settings saved." })).toBeVisible();
+  expect(saved().config.profiles.at(-1).groups[0].zones[0].rates[0].name).toBe("Local Express");
 });

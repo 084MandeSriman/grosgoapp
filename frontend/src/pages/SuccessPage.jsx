@@ -1,6 +1,7 @@
 ﻿import { useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowRight, Check, Clock3, CreditCard, Headphones, MapPin, PackageCheck, ReceiptText, Store, Truck } from "lucide-react";
+import { storefrontSettings } from "../data/storeSettings.js";
 import { money } from "../utils/helpers.js";
 import "../success-anim.css";
 
@@ -107,7 +108,7 @@ export default function SuccessPage() {
         <Fulfilment order={order} />
       </div>
       <Link className="gg-shop" to="/">Continue shopping <ArrowRight size={17} /></Link>
-      <a className="gg-support" href="mailto:hello@grosgo.co.uk"><Headphones size={17} />Contact customer support</a>
+      <a className="gg-support" href={"mailto:" + storefrontSettings.general.supportEmail}><Headphones size={17} />Contact customer support</a>
     </div>
   );
 }

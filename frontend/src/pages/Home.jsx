@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowRight, ChevronLeft, ChevronRight } from "lucide-react";
 import HomeHero from "../sections/home/HomeHero.jsx";
+import HomeHighlights from "../sections/home/HomeHighlights.jsx";
 import FilterChips from "../sections/home/FilterChips.jsx";
 import ProductTile from "../components/ui/ProductTile.jsx";
 import { PRODUCTS, bestSellerProducts, onePoundProducts, sortByPopularity } from "../data/products.js";
@@ -81,6 +82,7 @@ export default function Home({ cart, add, decrement, authenticated, onAdd, userN
   return (
     <>
     <HomeHero />
+    <HomeHighlights />
     <FilterChips newIn={newIn} onChange={setNewIn} />
     <div className="mx-auto max-w-[1240px] pb-4 md:px-6 md:pb-10">
       {newIn && <ProductRow title="New in" to="/all-products" items={[...PRODUCTS].sort((a,b) => b.id - a.id).slice(0,12)} {...row} />}

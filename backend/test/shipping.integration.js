@@ -6,8 +6,7 @@ import { pool, queryOne } from "../src/db.js";
 import { signToken } from "../src/middleware/auth.js";
 import { checkoutTotal, createOrder } from "../src/routes/orders.js";
 import { defaultShipping, validateShipping } from "../src/utils/shipping-config.js";
-import { storeSettings } from "../src/utils/store-settings.js";
-import { checkoutMethods } from "../src/utils/payment-settings.js";
+import { paymentDefaults } from "../src/utils/payment-settings.js";
 
 test("admin API, simulator, stale versions and tampered checkout quotes", async () => {
   const server = app.listen(0, "127.0.0.1");
@@ -29,6 +28,19 @@ test("admin API, simulator, stale versions and tampered checkout quotes", async 
     if (customer) assert.equal((await fetch(url, { headers: { Authorization: "Bearer " + signToken(customer) } })).status, 403);
     assert.equal((await fetch(url, { headers })).status, 200);
     assert.equal((await fetch(url + "/products?page=1", { headers })).status, 200);
+    const catalog = await fetch(url + "/products?catalog=1&all=1", { headers });
+    assert.equal(catalog.status, 200);
+    const catalogBody = await catalog.json();
+    assert.equal(catalogBody.products.length, catalogBody.total);
+    assert.ok(catalogBody.products.some(({ id }) => id === Number(product.id)));
+    const filtered = await fetch(url + "/products?" + new URLSearchParams({
+      catalog: "1", all: "1", by: "name", q: product.name, status: "active", category: String(product.category_id),
+    }), { headers });
+    assert.equal(filtered.status, 200);
+    const filteredBody = await filtered.json();
+    assert.ok(filteredBody.products.some(({ id }) => id === Number(product.id)));
+    assert.ok(filteredBody.products.every(({ active }) => active));
+
     const config = defaultShipping();
     config.enabled = true;
     config.profiles[0].groups = [{ id: "test-group", name: "Test group", locations: ["shop", "sutton"], zones: [{
@@ -42,6 +54,14 @@ test("admin API, simulator, stale versions and tampered checkout quotes", async 
     const simulation = await fetch(url + "/simulate", { headers, method: "POST", body: JSON.stringify({ items, destination: delivery, config: fixture }) });
     assert.equal(simulation.status, 200);
     assert.equal((await simulation.json()).methods[0].price, 699);
+    const thresholdConfig = structuredClone(fixture);
+    thresholdConfig.profiles[0].groups[0].zones[0].rates[0].free = 35;
+    const freeSimulation = await fetch(url + "/simulate", {
+      headers, method: "POST", body: JSON.stringify({ items, destination: delivery, config: thresholdConfig, amount: 35 }),
+    });
+    assert.equal(freeSimulation.status, 200);
+    assert.equal((await freeSimulation.json()).methods[0].price, 0);
+
     const conflict = await fetch(url, { headers, method: "PUT", body: JSON.stringify({ version: 4294967295, config: fixture }) });
     assert.equal(conflict.status, 409);
 
@@ -50,10 +70,9 @@ test("admin API, simulator, stale versions and tampered checkout quotes", async 
     await connection.query(`INSERT INTO shipping_configuration (id,version,configuration) VALUES (1,99,?)
       ON DUPLICATE KEY UPDATE configuration=VALUES(configuration)`, [JSON.stringify(fixture)]);
     const query = connection.query.bind(connection);
-    const { payments } = await storeSettings(["payments"], query);
-    const [method] = checkoutMethods(payments);
-    assert.ok(method, "At least one checkout payment method is required.");
-    const body = { items, delivery, payment: { method: method.id } };
+    await connection.query(`INSERT INTO store_settings (section,value) VALUES (?,?)
+      ON DUPLICATE KEY UPDATE value=VALUES(value)`, ["payments", JSON.stringify(paymentDefaults)]);
+    const body = { items, delivery, payment: { method: "card" } };
     const quote = await checkoutTotal(query, admin.id, [{ ...product, qty: 1 }], "", { body });
     const payload = { ...body, shippingMethod: quote.selection.id, shippingQuote: quote.shippingQuote, quotedTotal: quote.total };
     await assert.rejects(createOrder(connection, admin.id, { ...payload, shippingQuote: "altered" }, null), { status: 409 });

@@ -1,5 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
 import { config } from "../config.js";
+import { storeSettings } from "./store-settings.js";
 import { brevoSettings, sendBrevoEmail } from "./brevo.js";
 
 export const newResetToken = () => randomBytes(32).toString("base64url");
@@ -14,11 +15,13 @@ export async function sendResetEmail(email, token) {
   const text = `Choose a new GrosGo password using this link:\n${link.href}\n\nThe link expires in 30 minutes. If you didn't request this, you can ignore this email.`;
   const brevo = brevoSettings();
   if (brevo.emailReady) return sendBrevoEmail({ to: email, subject, text }, brevo);
+  const { general } = await storeSettings(["general"]);
   const response = await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
     body: JSON.stringify({
       from,
+      reply_to: general.supportEmail,
       to: [email],
       subject, text,
     }),

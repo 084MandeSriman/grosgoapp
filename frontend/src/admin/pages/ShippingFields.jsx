@@ -34,7 +34,7 @@ export function SelectField({ draft, setDraft, name, label, options }) {
     })}
   </select></Field>;
 }
-export function ShippingDialog({ title, onClose, children }) {
+export function ShippingDialog({ title, onClose, children, variant = "" }) {
   const ref = useRef(null);
   const heading = useId();
   useEffect(() => {
@@ -43,7 +43,7 @@ export function ShippingDialog({ title, onClose, children }) {
     element.showModal();
     return () => { element.close(); if (previous?.isConnected) previous.focus(); };
   }, []);
-  return <dialog className="shipping-dialog ad-card" ref={ref} aria-labelledby={heading} onKeyDownCapture={(event) => {
+  return <dialog className={`shipping-dialog ad-card ${variant}`} ref={ref} aria-labelledby={heading} onKeyDownCapture={(event) => {
     if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); onClose(); }
   }}
     onCancel={(event) => { event.preventDefault(); onClose(); }}>
@@ -52,10 +52,10 @@ export function ShippingDialog({ title, onClose, children }) {
   </dialog>;
 }
 
-export function EditDialog({ title, value, onClose, onDone, validate, children }) {
+export function EditDialog({ title, value, onClose, onDone, validate, children, variant }) {
   const [draft, setDraft] = useState(() => structuredClone(value));
   const [error, setError] = useState("");
-  return <ShippingDialog title={title} onClose={onClose}>
+  return <ShippingDialog title={title} onClose={onClose} variant={variant}>
     <form className="shipping-stack" onSubmit={(event) => {
       event.preventDefault();
       try { validate?.(draft); onDone(draft); } catch (failure) { setError(failure.message); }
@@ -67,9 +67,13 @@ export function EditDialog({ title, value, onClose, onDone, validate, children }
   </ShippingDialog>;
 }
 
-export function ProductPicker({ selected, profiles, profileId, onClose, onDone }) {
+export function ProductPicker({ selected, profiles, profileId, onClose, onDone, catalog = false, collections = [] }) {
   const [ids, setIds] = useState(selected);
   const [search, setSearch] = useState("");
+  const table = catalog || Boolean(profileId);
+  const [searchBy, setSearchBy] = useState("all");
+  const [filters, setFilters] = useState({});
+  const filterOptions = { category: "Categories", status: "Status", type: "Types", tag: "Tags", vendor: "Vendors" };
   const [page, setPage] = useState(1);
   const [attempt, setAttempt] = useState(0);
   const [data, setData] = useState(null);
@@ -79,30 +83,77 @@ export function ProductPicker({ selected, profiles, profileId, onClose, onDone }
     setError("");
     setData(null);
     const timer = window.setTimeout(() => {
-      adminApi(`/admin/settings/shipping/products?q=${encodeURIComponent(search)}&page=${page}`)
+      const params = new URLSearchParams({ q: search, page, by: searchBy, ...filters });
+      if (table) {
+        params.set("catalog", "1");
+        params.set("all", "1");
+      }
+      adminApi("/admin/settings/shipping/products?" + params)
         .then((result) => { if (active) setData(result); })
         .catch((error) => { if (active) setError(error.message); });
     }, 160);
     return () => { active = false; window.clearTimeout(timer); };
-  }, [search, page, attempt]);
+  }, [search, page, attempt, table, searchBy, filters]);
   const moves = profiles?.flatMap((profile) => profile.id !== profileId ? profile.items.filter((id) => ids.includes(id)).map(() => profile.name) : []) ?? [];
-  return <ShippingDialog title="Select products and variants" onClose={onClose}>
-    <div className="shipping-stack">
-      <Field label="Search by product, variant title or SKU" type="search" value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }} />
+  const visibleIds = data?.products.map(({ id }) => id) ?? [];
+  const selectedIds = new Set(ids);
+  const allVisible = visibleIds.length > 0 && visibleIds.every((id) => selectedIds.has(id));
+  const profileByProduct = new Map(profiles?.flatMap((profile) => profile.items.map((id) => [id, profile.name])));
+  const generalName = profiles?.find(({ id }) => id === "general")?.name ?? "General";
+  function changeFilter(key, value) {
+    setFilters((previous) => ({ ...previous, [key]: value }));
+    setPage(1);
+  }
+  return <ShippingDialog title={table ? "Manage products" : "Select products and variants"} onClose={onClose} variant={table ? "shipping-catalog-dialog" : ""}>
+    <div className={table ? "shipping-catalog-body" : "shipping-stack"}>
+      <div className={table ? "shipping-grid shipping-catalog-tools" : undefined}><Field label="Search by product, variant title or SKU" placeholder="Search products" type="search" autoFocus={table} value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }} />
+      {table && <SelectField draft={{ searchBy }} setDraft={({ searchBy: value }) => { setSearchBy(value); setPage(1); }}
+        name="searchBy" label="Search by" options={[["all", "All"], ["name", "Product name"], ["sku", "SKU"]]} />}
+      </div>
+      {table && <><details className="shipping-catalog-filter-menu"><summary>Add filter +</summary>
+        <div>{Object.entries(filterOptions).map(([key, label]) => <button type="button" key={key}
+          onClick={(event) => { changeFilter(key, filters[key] ?? ""); event.currentTarget.closest("details").open = false; }}>{label}</button>)}</div>
+      </details>
+      {Object.entries(filters).map(([key, value]) => <div className="shipping-catalog-filter" key={key}>
+        {key === "category" || key === "status" ? <Field label={filterOptions[key]}><select value={value} onChange={(event) => changeFilter(key, event.target.value)}>
+          <option value="">All</option>
+          {key === "status" ? <><option value="active">Active</option><option value="inactive">Inactive</option></>
+            : collections.map(({ id, title }) => <option key={id} value={id}>{title}</option>)}
+        </select></Field>
+          : <Field label={filterOptions[key]} type="search" value={value} onChange={(event) => changeFilter(key, event.target.value)} />}
+        <button type="button" className="ad-btn" aria-label={"Remove " + filterOptions[key] + " filter"} onClick={() => {
+          const next = { ...filters }; delete next[key]; setFilters(next); setPage(1);
+        }}>Remove</button>
+      </div>)}</>}
+      {table && data && !error && <div className="shipping-catalog-list"><table>
+        <thead><tr><th scope="col"><Check checked={allVisible} partial={!allVisible && visibleIds.some((id) => selectedIds.has(id))} disabled={!visibleIds.length}
+          onChange={(checked) => setIds((previous) => {
+            if (checked) return [...new Set([...previous, ...visibleIds])];
+            const visible = new Set(visibleIds);
+            return previous.filter((id) => !visible.has(id));
+          })}><span className="shipping-sr">Select all matching products</span></Check></th><th scope="col">Product</th><th scope="col">Shipping profile</th></tr></thead>
+        <tbody>{data.products.map((product) => <tr key={product.id}><td><Check checked={selectedIds.has(product.id)} onChange={() => setIds((previous) => toggleValue(previous, product.id))}><span className="shipping-sr">Select {product.name}</span></Check></td><td><div className="shipping-catalog-product">
+            {product.image ? <img src={assetUrl(product.image)} alt="" loading="lazy" /> : <span className="shipping-catalog-placeholder" />}
+            <span><strong>{product.name}</strong>{product.sku && <small>{product.sku}</small>}{product.active === false && <small>Inactive</small>}</span>
+          </div></td><td>{profileByProduct.get(product.id) ?? generalName}</td></tr>)}{!data.products.length && <tr><td colSpan={3}>No products found.</td></tr>}</tbody>
+      </table></div>}
       {error ? <p role="alert">{error} <button type="button" className="ad-btn" onClick={() => setAttempt((count) => count + 1)}>Retry</button></p>
-        : !data ? <p role="status">Loading products…</p> : data.products.length ? data.products.map((product) => <div className="shipping-product" key={product.id}>
+        : !data ? <p role="status">Loading products…</p> : table ? null : data.products.length ? data.products.map((product) => <div className="shipping-product" key={product.id}>
           <details>
             <summary>{product.image && <img src={assetUrl(product.image)} alt="" />}<b>{product.name}</b><ChevronDown size={15} /></summary>
-            <Check checked={ids.includes(product.id)} onChange={() => setIds(toggleValue(ids, product.id))}>Default variant · {product.sku || "No SKU"}</Check>
+            <Check checked={selectedIds.has(product.id)} onChange={() => setIds(toggleValue(ids, product.id))}>Default variant · {product.sku || "No SKU"}</Check>
           </details>
-          <Check checked={ids.includes(product.id)} onChange={() => setIds(toggleValue(ids, product.id))}><span className="shipping-sr">Select {product.name}</span></Check>
+          <Check checked={selectedIds.has(product.id)} onChange={() => setIds(toggleValue(ids, product.id))}><span className="shipping-sr">Select {product.name}</span></Check>
         </div>) : <p>No products found.</p>}
-      <div className="ad-settings-actions"><button className="ad-btn" disabled={page === 1} onClick={() => setPage(page - 1)}>Previous</button>
-        <span>Page {page}</span><button className="ad-btn" disabled={!data || page * 20 >= data.total} onClick={() => setPage(page + 1)}>Next</button></div>
-      <p>{ids.length} products selected · {ids.length} default variants</p>
-      {ids.length > 0 && <details><summary>Review selected IDs</summary><div className="ad-settings-actions">{ids.map((id) => <button key={id} type="button" className="ad-btn" onClick={() => setIds(ids.filter((entry) => entry !== id))}>Remove #{id}</button>)}</div></details>}
+      {!table && <div className="ad-settings-actions"><button className="ad-btn" disabled={page === 1} onClick={() => setPage(page - 1)}>Previous</button>
+        <span>Page {page}</span><button className="ad-btn" disabled={!data || page * 20 >= data.total} onClick={() => setPage(page + 1)}>Next</button></div>}
+
+      {!table && <p>{ids.length} products selected · {ids.length} default variants</p>}
+      {!table && ids.length > 0 && <details><summary>Review selected IDs</summary><div className="ad-settings-actions">{ids.map((id) => <button key={id} type="button" className="ad-btn" onClick={() => setIds(ids.filter((entry) => entry !== id))}>Remove #{id}</button>)}</div></details>}
       {moves.length > 0 && <p role="status">{moves.length} variants will move from {Array.from(new Set(moves)).join(", ")} when you save.</p>}
-      <div className="ad-settings-actions"><button className="ad-btn" onClick={onClose}>Cancel</button><button className="ad-btn primary" onClick={() => onDone(ids)}>Done</button></div>
+      <div className={table ? "shipping-catalog-footer" : "ad-settings-actions"}>
+        {table && <small>{ids.length} products selected</small>}
+        <button className="ad-btn" onClick={onClose}>Cancel</button><button className="ad-btn primary" disabled={catalog && !ids.length} onClick={() => onDone(ids)}>Done</button></div>
     </div>
   </ShippingDialog>;
 }
@@ -126,6 +177,18 @@ export function TimeFields({ value, onChange, optional = true }) {
   </>;
 }
 
+export function ShippingNameField({ label, value, onChange }) {
+  const id = useId();
+  return <div className="shipping-profile-name">
+    <label className="ad-label" htmlFor={id}>{label}</label>
+    <div className="shipping-counted-input">
+      <input id={id} value={value} maxLength={128} required readOnly={!onChange} onChange={onChange} />
+      <span aria-hidden="true">{value.length}/128</span>
+    </div>
+    <small>Customers only see shipping option names at checkout.</small>
+  </div>;
+}
+
 export function ZoneFields({ draft, setDraft, countries, subdivisions, markets }) {
   const [search, setSearch] = useState("");
   const [custom, setCustom] = useState({});
@@ -135,7 +198,9 @@ export function ZoneFields({ draft, setDraft, countries, subdivisions, markets }
   ] });
   const entries = { ...countries, ...Object.fromEntries(markets.filter((code) => !countries[code]).map((code) => [code, code])) };
   return <>
-    <TextField draft={draft} setDraft={setDraft} name="name" label="Zone name" required maxLength={128} />
+    <ShippingNameField label="Zone name" value={draft.name} onChange={(event) => setDraft({ ...draft, name: event.target.value })} />
+    <section className="shipping-region-picker">
+    <h4>Regions</h4>
     <Field label="Find country or region" type="search" value={search} onChange={(event) => setSearch(event.target.value)} />
     <p>{draft.destinations.length} destinations selected</p>
     {Object.entries(entries).filter(([code, title]) =>
@@ -143,7 +208,7 @@ export function ZoneFields({ draft, setDraft, countries, subdivisions, markets }
     ).map(([code, name]) => {
       const entry = draft.destinations.find(({ country }) => country === code);
       const regions = Object.entries({ ...Object.fromEntries((entry?.regions ?? []).map((region) => [region, region])), ...subdivisions[code] });
-      return <section key={code} className="shipping-box">
+      return <section key={code} className="shipping-region-option">
         <Check checked={entry?.regions === null} partial={Boolean(entry?.regions)}
           onChange={(checked) => replace(code, checked ? null : undefined)}>{name}{!markets.includes(code) && " · Selling disabled"}</Check>
         <details><summary>Subdivisions {entry?.regions ? `(${entry.regions.length} selected)` : ""}</summary>
@@ -158,6 +223,7 @@ export function ZoneFields({ draft, setDraft, countries, subdivisions, markets }
         </details>
       </section>;
     })}
+    </section>
   </>;
 }
 
@@ -166,7 +232,21 @@ export const blankRate = () => ({ id: recordId(), name: "", details: "", type: "
 const blankTier = () => ({ id: recordId(), min: 0, max: "", unit: "kg", price: "", transit: null });
 export const weightOptions = ["kg", "g", "lb", "oz"];
 
+export function ShippingRatePreview({ name, details, transit, price }) {
+  return <div className="shipping-rate-preview">
+    <div><span className="shipping-preview-radio" aria-hidden="true" />
+      <span><strong>{name || "Rate name"}</strong>
+        {transit && <small>{transit.min} to {transit.max || transit.min} business days</small>}
+        {details && <small>{details}</small>}
+      </span>
+      <strong>{price}</strong>
+    </div>
+    <small>Estimated delivery dates are calculated at checkout.</small>
+  </div>;
+}
+
 export function RateFields({ draft, setDraft, connected, providers = [] }) {
+  const [showDetails, setShowDetails] = useState(Boolean(draft.details));
   const change = (key, value) => setDraft({ ...draft, [key]: value });
   const updateTier = (index, value) => change("ranges", draft.ranges.map((entry, position) => position === index ? value : entry));
   const units = { g: 1, kg: 1000, lb: 453.59237, oz: 28.349523125 };
@@ -178,13 +258,23 @@ export function RateFields({ draft, setDraft, connected, providers = [] }) {
   const gap = intervals[0]?.lower > 0 || intervals.some(({ upper }, index) => index < intervals.length - 1 && upper < intervals[index + 1].lower)
     || (intervals.length > 0 && intervals.at(-1).upper !== Infinity);
   return <>
-    <TextField draft={draft} setDraft={setDraft} name="name" label="Customer-facing name" required maxLength={128} />
-    <TextArea draft={draft} setDraft={setDraft} name="details" label="Delivery details" rows={2} maxLength={500} />
+    <section className="shipping-box shipping-stack shipping-option-identity">
+      <TextField draft={draft} setDraft={setDraft} name="name" label="Customer-facing name" required maxLength={128} />
+      {showDetails ? <TextArea draft={draft} setDraft={setDraft} name="details" label="Delivery details" rows={2} maxLength={500} />
+        : <div><button type="button" className="ad-btn shipping-details-trigger" onClick={() => setShowDetails(true)}>Add delivery details</button></div>}
+    </section>
+    <section className="shipping-box shipping-stack">
+    <div className="shipping-rate-fields">
     <SelectField draft={draft} setDraft={setDraft} name="type" label="Rate type" options={[
       ["flat", "Flat"], ["amount", "Order amount"], ["weight", "Weight"], ["carrier", "Carrier or app calculated"],
     ]} />
-    <TimeFields value={draft.transit} onChange={(value) => change("transit", value)} />
     {draft.type === "flat" && <NumberField draft={draft} setDraft={setDraft} name="price" label="Price (£, 0 for free)" />}
+    <TimeFields value={draft.transit} onChange={(value) => change("transit", value)} />
+    </div>
+    {draft.type === "flat" && <>
+      <h4>Example at checkout</h4>
+      <ShippingRatePreview name={draft.name} details={draft.details} transit={draft.transit} price={Number(draft.price) ? gbp(draft.price) : "FREE"} />
+    </>}
     {["amount", "weight"].includes(draft.type) && <>
       <p>Minimums are inclusive. Maximums are exclusive. Leave the last maximum blank for an unbounded range. Gaps exclude orders in those ranges.</p>
       {gap && <p role="status">These tiers leave some order values or weights without this shipping option.</p>}
@@ -214,14 +304,23 @@ export function RateFields({ draft, setDraft, connected, providers = [] }) {
           : <Field label="Selected service identifiers (comma separated)" value={carrier.services.join(",")}
             onChange={(event) => setCarrier({ ...carrier, services: event.target.value.split(",") })} />}
         <Check checked={carrier.automatic} onChange={(automatic) => setCarrier({ ...carrier, automatic })}>Automatically include new services</Check>
+        <h4>Handling fee</h4>
         <div className="shipping-grid">
           <NumberField draft={carrier} setDraft={setCarrier} name="percent" label="Handling adjustment (%)" min={-100} max={1000} />
           <NumberField draft={carrier} setDraft={setCarrier} name="fixed" label="Fixed adjustment (£)" min={-100000} />
           <NumberField draft={carrier} setDraft={setCarrier} name="backup" label="Backup rate (£, optional)" required={false} />
         </div>
+        <h4>Example at checkout</h4>
+        <div className="shipping-checkout-preview">
+          <div><strong>{draft.name || carrier.provider || "Shipping option"}</strong><small>{draft.details || "Price and transit time are calculated at checkout."}</small></div>
+          <span className="shipping-price">Calculated</span>
+        </div>
       </section>;
     })()}
+    </section>
+    <section className="shipping-box shipping-stack">
     <Check checked={draft.free !== null} onChange={(checked) => change("free", checked ? "" : null)}>Offer free shipping above an order amount</Check>
     {draft.free !== null && <NumberField draft={draft} setDraft={setDraft} name="free" label="Minimum order amount for free shipping (£)" />}
+    </section>
   </>;
 }

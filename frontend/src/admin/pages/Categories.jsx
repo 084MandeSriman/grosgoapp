@@ -1,5 +1,5 @@
 ﻿import { useEffect, useState } from "react";
-import { ArrowLeft, Columns3, Eye, Layers, Loader2, Pencil, Plus, Save, Search, Trash2 } from "lucide-react";
+import { ArrowLeft, Columns3, Eye, Layers, Loader2, Package, Pencil, Plus, Save, Search, Store, Trash2 } from "lucide-react";
 import { api } from "../../api.js";
 import { Confirm, Empty, Field, ImageUploader, Modal, Spinner, Switch, Thumb, fmtDate, useDebounced, useToast } from "../ui.jsx";
 import "./collections.css";
@@ -160,27 +160,36 @@ function CollectionEditor({ collection, onClose, onSaved }) {
   return <>
     <form className="collections-editor" onSubmit={save}>
       <header className="ad-page-head collections-heading">
-        <div><button type="button" className="ad-btn ghost" onClick={onClose} disabled={busy}><ArrowLeft size={16} />Collections</button>
-          <h1>{collection ? "Edit collection" : "Add collection"}</h1></div>
-        <button className="ad-btn primary" type="submit" disabled={busy || uploading}>
-          {busy ? <Loader2 className="ad-spin" size={16} /> : <Save size={16} />}{collection ? "Save changes" : "Add collection"}
-        </button>
+        <div><button type="button" className="collections-back" onClick={onClose} disabled={busy}><ArrowLeft size={16} />Collections</button>
+          <h1><span className="collections-icon"><Layers size={19} aria-hidden="true" /></span>{collection ? "Edit collection" : "Add collection"}</h1></div>
       </header>
       {error && <div className="ad-alert error" role="alert">{error}</div>}
       <div className="collections-editor-columns">
         <div className="collections-editor-main">
           <section className="ad-card collections-panel">
+            <h2><span className="collections-icon"><Layers size={17} aria-hidden="true" /></span>Collection details</h2>
             <div className="collections-identity">
-              <ImageUploader value={form.image} onChange={(image) => setForm((current) => ({ ...current, image }))} onBusyChange={setUploading} />
+              <div className="collections-media"><h3>Collection image</h3><ImageUploader value={form.image} onChange={(image) => setForm((current) => ({ ...current, image }))} onBusyChange={setUploading} compact /></div>
               <div>
                 <Field label="Collection name"><input required maxLength={120} placeholder="e.g. Pantry favourites" {...input("title")} /></Field>
                 <Field label="Short tagline"><input maxLength={190} {...input("sub")} /></Field>
+                <Field label="Description"><textarea rows={4} maxLength={400} {...input("blurb")} /></Field>
               </div>
             </div>
-            <Field label="Description"><textarea rows={5} maxLength={400} {...input("blurb")} /></Field>
           </section>
           <section className="ad-card collections-panel">
-            <h2>Collection items{products && !pending ? ` · ${items.length}` : ""}</h2>
+            <h2><span className="collections-icon"><Package size={17} aria-hidden="true" /></span>Collection items{products && !pending && <span className="collections-count">{items.length}</span>}</h2>
+            <div className="collections-item-controls">
+              <Field label="Include products by">
+                <select value={mode} onChange={(event) => setMode(event.target.value)}>
+                  <option value="manual">Manual selection</option><option value="automatic">Automatic conditions</option>
+                  <option value="assigned">Assigned category</option>
+                </select>
+              </Field>
+              {mode === "manual" && <button type="button" className="ad-btn ghost" disabled={!products} onClick={() => setPicker(true)}><Plus size={16} />Add products</button>}
+              {mode === "automatic" && <Rules rules={rules} match={match} onRules={setRules} onMatch={setMatch} />}
+              {mode === "assigned" && <p className="ad-muted">Products assigned to this category in the product editor are included automatically.</p>}
+            </div>
             {productsError || previewError ? <p role="alert">{productsError || previewError}</p>
               : !products || pending ? <Spinner label="Finding collection items…" />
               : items.length ? <ul className="collection-items">
@@ -188,10 +197,10 @@ function CollectionEditor({ collection, onClose, onSaved }) {
                   <Thumb image={product.image} art={product.art} size={58} /><strong>{product.name}</strong>
                   {!product.isActive && <span className="ad-badge gray">Hidden</span>}
                 </li>)}
-              </ul> : <p className="ad-muted">{mode === "automatic" && !ready ? "Complete a condition to preview matching products." : "No products in this collection yet."}</p>}
+              </ul> : <p className="collections-empty ad-muted">{mode === "automatic" && !ready ? "Complete a condition to preview matching products." : "No products in this collection yet."}</p>}
           </section>
           <section className="ad-card collections-panel">
-            <h2>Search engine listing</h2>
+            <h2><span className="collections-icon"><Search size={17} aria-hidden="true" /></span>Search engine listing</h2>
             <div className="collections-seo"><small>{path}</small><strong>{seoTitle || form.title || "Collection title"}</strong>
               {(seoDescription || form.blurb) && <p>{seoDescription || form.blurb}</p>}
             </div>
@@ -204,25 +213,18 @@ function CollectionEditor({ collection, onClose, onSaved }) {
         </div>
         <aside className="collections-editor-main">
           <section className="ad-card collections-panel">
-            <h2>Publishing</h2>
+            <h2><span className="collections-icon"><Store size={17} aria-hidden="true" /></span>Publishing</h2>
             <div className="ad-switch-row ad-field"><div><b>{form.isActive ? "Online store" : "Hidden"}</b>
               <small>{collection?.assignedCount ? "Hiding also hides products assigned to this category." : "Show this collection on the storefront."}</small></div>
               <Switch checked={form.isActive} label="Visible on the online store" onChange={(isActive) => setForm((current) => ({ ...current, isActive }))} />
             </div>
             <Field label="Collection icon"><input maxLength={16} {...input("icon")} /></Field>
           </section>
-          <section className="ad-card collections-panel">
-            <h2>Products</h2>
-            <Field label="Include products by">
-              <select value={mode} onChange={(event) => setMode(event.target.value)}>
-                <option value="manual">Manual selection</option><option value="automatic">Automatic conditions</option>
-                <option value="assigned">Assigned category</option>
-              </select>
-            </Field>
-            {mode === "manual" && <button type="button" className="ad-btn ghost" disabled={!products} onClick={() => setPicker(true)}><Plus size={16} />Add products</button>}
-            {mode === "automatic" && <Rules rules={rules} match={match} onRules={setRules} onMatch={setMatch} />}
-            {mode === "assigned" && <p className="ad-muted">Products assigned to this category in the product editor are included automatically.</p>}
-          </section>
+          <div className="collections-submit">
+            <button className="ad-btn primary" type="submit" disabled={busy || uploading}>
+              {busy ? <Loader2 className="ad-spin" size={16} /> : <Save size={16} />}{collection ? "Save changes" : "Add collection"}
+            </button>
+          </div>
         </aside>
       </div>
     </form>
@@ -324,10 +326,10 @@ export default function Collections() {
               updated: fmtDate(row.updatedAt),
               channel: row.isActive ? "Online store" : "Hidden",
             };
-            return <tr key={row.id}>
+            return <tr key={row.id} className={selected.includes(row.id) ? "is-selected" : undefined}>
               <td><input type="checkbox" aria-label={`Select ${row.title}`} checked={selected.includes(row.id)}
                 onChange={(event) => setSelected((current) => event.target.checked ? [...current, row.id] : current.filter((id) => id !== row.id))} /></td>
-              <td><div className="ad-cell-product"><Thumb image={row.image} icon={row.icon} size={42} />
+              <td><div className="ad-cell-product"><Thumb image={row.image} icon={row.icon} size={36} />
                 <button className="products-name" onClick={() => setForm(row)}>{row.title}</button></div></td>
               {shown.map(([key]) => <td key={key}>{cells[key]}</td>)}
               <td className="actions">

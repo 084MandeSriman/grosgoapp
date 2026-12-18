@@ -12,7 +12,7 @@ import { createHmac } from "node:crypto";
 import { config } from "../config.js";
 import { calculateShipping, shippingItems } from "../utils/shipping-engine.js";
 import { loadShipping, shippingAdapters, shippingCollections } from "../utils/shipping-store.js";
-import { checkoutPhone, deliveryMiles, deliveryRate, shopPostcode } from "../utils/uk-delivery.js";
+import { checkoutPhone, deliveryMiles, deliveryRate, shopPostcode, ukPostcodeRegion } from "../utils/uk-delivery.js";
 
 const r = Router();
 
@@ -98,7 +98,16 @@ async function loadCheckoutLines(dbQuery, items, lock = false) {
 
 async function deliveryContext(dbQuery, body) {
   const settings = await loadShipping(dbQuery);
-  if (settings.config.enabled) return { settings };
+  if (settings.config.enabled) {
+    const delivery = body?.delivery;
+    let region = str(delivery?.region, 45).toUpperCase();
+    const needsRegion = settings.config.profiles.some(({ groups }) => groups.some(({ zones }) =>
+      zones.some(({ destinations }) => destinations.some((destination) => destination.country === "GB" && destination.regions))));
+    if (!region && delivery?.postcode && (!delivery.country || String(delivery.country).toUpperCase() === "GB") && needsRegion) {
+      region = await ukPostcodeRegion(delivery.postcode);
+    }
+    return { settings, region };
+  }
   const { general } = await storeSettings(["general"], dbQuery);
   const origin = shopPostcode(settings.config, general);
   const miles = await deliveryMiles(origin, body?.delivery?.postcode);
@@ -113,7 +122,7 @@ export async function checkoutTotal(dbQuery, uid, lines, code, { lock, manual, b
     return { subtotal, fee, total: money(subtotal + fee), discounts: [] };
   }
   let selection, deliveryOptions, shippingQuote;
-  const { settings, miles } = context ?? await deliveryContext(dbQuery, body);
+  const { settings, miles, region } = context ?? await deliveryContext(dbQuery, body);
   if (!settings.config.enabled) {
     selection = deliveryRate(subtotal, miles);
     if (lock && (body?.shippingQuote || (body?.shippingMethod && body.shippingMethod !== selection.id))) {
@@ -123,7 +132,7 @@ export async function checkoutTotal(dbQuery, uid, lines, code, { lock, manual, b
   if (settings?.config.enabled) {
     const source = body?.delivery ?? {};
     const destination = {
-      country: str(source.country, 2).toUpperCase() || "GB", region: str(source.region, 45).toUpperCase(),
+      country: str(source.country, 2).toUpperCase() || "GB", region: region ?? "",
       postcode: str(source.postcode, 20), address: str(source.address, 255), city: str(source.city, 120),
       phone: str(source.phone, 40),
     };
@@ -207,7 +216,7 @@ export async function createOrder(c, uid, body, idem, { manual = false, stripe =
     const { allocation, components, ...summary } = selection;
     await c.query("INSERT INTO order_shipping_selection (order_id,selection,pickup_status) VALUES (?,?,?)", [
       orderId, JSON.stringify({ ...summary, country: str(d.country, 2).toUpperCase() || "GB",
-        region: str(d.region, 45).toUpperCase(), instructions: str(d.instructions, 500) }),
+        region: context?.region ?? str(d.region, 45).toUpperCase(), instructions: str(d.instructions, 500) }),
       selection.kind === "pickup" ? (selection.transfer ? "transfer_required" : "placed") : null,
     ]);
     for (const line of lines) {

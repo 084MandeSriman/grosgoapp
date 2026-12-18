@@ -4,6 +4,7 @@ import { bad, HttpError } from "./http.js";
 
 const postcodePattern = /\b(?:GIR|[A-Z]{1,2}\d[A-Z\d]?)\s*\d[A-Z]{2}\b/i;
 const cache = new Map();
+const postcodeRegions = { England: "ENG", Scotland: "SCT", Wales: "WLS", "Northern Ireland": "NIR" };
 
 export function shopPostcode(settings, general) {
   const address = settings.locations?.find(location => location.id === "shop")?.address;
@@ -29,7 +30,7 @@ async function lookup(code) {
     if (response.status === 404) throw bad("Postcode not found. Check your UK postcode.");
     if (!response.ok) throw new Error();
     const { result } = await response.json();
-    const point = { lat: result.latitude, lon: result.longitude };
+    const point = { lat: result.latitude, lon: result.longitude, region: postcodeRegions[result.country] ?? "" };
     if (!Number.isFinite(point.lat) || !Number.isFinite(point.lon)) throw new Error();
     if (cache.size >= 1000) cache.delete(cache.keys().next().value);
     cache.set(code, { point, until: Date.now() + 86400000 });
@@ -38,6 +39,10 @@ async function lookup(code) {
     if (error instanceof HttpError) throw error;
     throw new HttpError(503, "Unable to check delivery distance. Please try again.");
   }
+}
+
+export async function ukPostcodeRegion(postcode) {
+  return (await lookup(normalise(postcode))).region;
 }
 
 export async function deliveryMiles(origin, destination, geocode = lookup) {

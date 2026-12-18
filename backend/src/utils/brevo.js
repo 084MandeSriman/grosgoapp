@@ -1,5 +1,6 @@
 import nodemailer from "nodemailer";
 import { emailOk } from "./http.js";
+import { storeSettings } from "./store-settings.js";
 
 export function brevoSettings(env = process.env) {
   const read = (key) => (env[key] || "").trim();
@@ -29,14 +30,16 @@ async function brevoRequest(path, apiKey, body) {
 
 export async function sendBrevoEmail({ to, subject, text }, settings = brevoSettings()) {
   if (!settings.emailReady || !emailOk(to)) throw new Error("Brevo email or recipient is unavailable.");
+  const { general } = await storeSettings(["general"]);
+  const replyTo = general.supportEmail;
   if (!settings.smtp) return brevoRequest("smtp/email", settings.apiKey, {
-    sender: settings.sender, to: [{ email: to }], subject, textContent: text,
+    sender: settings.sender, replyTo: { email: replyTo }, to: [{ email: to }], subject, textContent: text,
   });
   const transport = nodemailer.createTransport({
     ...settings.smtp, connectionTimeout: 10000, greetingTimeout: 10000, socketTimeout: 15000,
   });
   try {
-    const result = await transport.sendMail({ from: { name: settings.sender.name, address: settings.sender.email }, to, subject, text });
+    const result = await transport.sendMail({ from: { name: settings.sender.name, address: settings.sender.email }, replyTo, to, subject, text });
     return { messageId: result.messageId };
   } catch (error) {
     const status = Number.isInteger(error.responseCode) ? ` (SMTP ${error.responseCode})` : "";

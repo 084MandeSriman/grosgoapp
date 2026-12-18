@@ -6,7 +6,7 @@
 .daily-banner {
   --deep:#064837; --bright:#078346; --sun:#ffb533; --highlight:#ffe681;
   position:relative; isolation:isolate; overflow:hidden; border-radius:28px;
-  height:190px; margin-top:12px; padding:17px 5.5%; color:white;
+  height:190px; padding:17px 16px; color:white;
   background:linear-gradient(110deg,var(--deep),var(--bright) 84%);
   box-shadow:0 9px 20px -11px #17381e75;
 }
@@ -32,9 +32,9 @@
   text-transform:uppercase; font-weight:800; letter-spacing:.1em; font-size:10px; line-height:1.2;
 }
 .daily-copy small::before { content:""; width:6px; height:6px; background:var(--highlight); border-radius:50%; }
-.daily-copy h1 { margin:7px 0 11px; font-size:clamp(24px,7vw,28px); line-height:1.04; font-weight:800; letter-spacing:-.035em; color:white; }
-.daily-copy h1 span { color:var(--highlight); }
-.category-photo + .daily-copy h1 { font-size:clamp(17px,5.3vw,27px); }
+.daily-copy h2 { margin:7px 0 11px; font-size:clamp(24px,7vw,28px); line-height:1.04; font-weight:800; letter-spacing:-.035em; color:white; }
+.daily-copy h2 span { color:var(--highlight); }
+.category-photo + .daily-copy h2 { font-size:clamp(17px,5.3vw,27px); }
 @media(max-width:760px){
   .daily-banner:has(.category-photo)::before { right:-14%; }
 }
@@ -45,10 +45,6 @@
   animation:daily-in .38s backwards;
 }
 .daily-photo.category-photo { right:3%; top:14px; width:min(40%,144px); border-radius:50%; height:auto; aspect-ratio:1; border:3px solid #ffffffaa; }
-.daily-pager { position:absolute; bottom:0; inset-inline:0; display:flex; justify-content:center; }
-.daily-pager button { display:grid; place-items:center; background:none; border:none; padding:0; width:24px; height:32px; }
-.daily-pager button::after { content:""; width:7px; height:7px; border-radius:8px; background:#ffffff99; transition:width .25s; }
-.daily-pager button[aria-pressed=true]::after { width:20px; background:white; }
 @media(min-width:761px){
   .daily-banner::before { width:390px; top:-165px; right:-5%; }
   .daily-photo,.daily-photo.category-photo { right:9%; top:11px; height:168px; width:168px; }
@@ -57,5 +53,25 @@
 @keyframes daily-drift { to { transform:translate(-6px,5px); } }
 @media(prefers-reduced-motion:reduce){
   .daily-copy,.daily-photo,.daily-banner::before,.daily-banner::after { animation:none; }
-  .daily-pager button::after { transition:none; }
+  }
+
+.home-highlights { margin-block: 18px 12px; max-width: 1240px; }
+.home-highlights-rail { position: relative; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.home-highlights .daily-banner { min-width: 0; }
+.home-highlights .daily-copy { max-width: 72%; }
+.home-highlights .daily-copy h2 { font-size: clamp(17px, 2vw, 24px); }
+.home-highlights .daily-photo { right: 4%; top: 22px; width: min(43%, 148px); height: 134px; }
+.home-highlights .daily-photo.category-photo { width: min(36%, 130px); height: auto; top: 23px; }
+.home-highlights-pager { display: none; }
+@media (max-width: 899px) {
+  .home-highlights-rail { display: flex; gap: 10px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; }
+  .home-highlights-rail .daily-banner { flex: 0 0 100%; scroll-snap-align: start; scroll-snap-stop: always; }
+  .home-highlights .daily-copy h2 { font-size: clamp(20px, 6vw, 28px); }
+  .home-highlights-pager { display: flex; justify-content: center; }
+  .home-highlights-pager button { display: grid; place-items: center; width: 26px; height: 28px; padding: 0; background: transparent; border: 0; }
+  .home-highlights-pager button::after { content: ""; width: 7px; height: 7px; border-radius: 8px; background: #9eb693; transition: width .2s ease; }
+  .home-highlights-pager button[aria-pressed=true]::after { width: 18px; background: #416236; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .home-highlights-pager button::after { transition: none; }
 }

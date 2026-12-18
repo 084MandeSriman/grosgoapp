@@ -45,6 +45,8 @@ export default function ShippingWorkspace({ legacyEditor }) {
   const [draft, setDraft] = useState(null);
   const [page, setPage] = useState(() => ["pickup", "local"].includes(entry.get("section")) ? entry.get("section") : "overview");
   const [creating, setCreating] = useState(false);
+  const [referenceItems, setReferenceItems] = useState(null);
+  const [referenceGroups, setReferenceGroups] = useState([]);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState(null);
   const [loadAttempt, setLoadAttempt] = useState(0);
@@ -159,7 +161,7 @@ export default function ShippingWorkspace({ legacyEditor }) {
       {page === "calendar" && <CalendarEditor calendar={draft.calendar} update={(value) => update("calendar", value)} />}
       {page === "simulator" && <ShippingSimulator config={draft} data={data} />}
       {page === "history" && <ShippingHistory />}
-      {page === "reference" && <ReferenceProfile reference={data.reference} />}
+      {page === "reference" && <ReferenceProfile reference={data.reference} profiles={draft.profiles} collections={data.collections} data={data} config={draft} onCreate={(items, groups = []) => { setReferenceItems(items ?? null); setReferenceGroups(groups); setCreating(true); }} />}
       {page === "legacy" && legacyEditor}
       {page === "integrations" && <section className="shipping-box shipping-stack">
         <h2>Integrations and markets</h2>
@@ -173,8 +175,11 @@ export default function ShippingWorkspace({ legacyEditor }) {
         <p>Label purchasing and carrier pickup points require separate integrations.</p>
       </section>}
     </fieldset>
-    {creating && <EditDialog title="Create custom profile" value={{ id: recordId(), name: "", items: [], groups: [] }}
-      onClose={() => setCreating(false)} onDone={(row) => { update("profiles", [...draft.profiles, row]); open(`profile/${row.id}`); setCreating(false); }}>
+    {creating && <EditDialog title="Create custom profile" value={{ id: recordId(), name: referenceItems ? data.reference.name : "", items: referenceItems ?? [], groups: referenceGroups }}
+      onClose={() => { setCreating(false); setReferenceItems(null); setReferenceGroups([]); }} onDone={(row) => {
+        update("profiles", [...draft.profiles.map((profile) => ({ ...profile, items: profile.items.filter((id) => !row.items.includes(id)) })), row]);
+        open(`profile/${row.id}`); setCreating(false); setReferenceItems(null); setReferenceGroups([]);
+      }}>
       {(row, setRow) => <TextField draft={row} setDraft={setRow} name="name" label="Profile name" maxLength={128} required />}
     </EditDialog>}
   </div>;

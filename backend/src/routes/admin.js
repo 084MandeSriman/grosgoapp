@@ -243,7 +243,10 @@ async function summarizeProducts(start, end) {
     LEFT JOIN (
       SELECT oi.product_id, SUM(oi.qty) AS units, SUM(oi.price * oi.qty) AS revenue
       FROM order_items oi JOIN orders o ON o.id = oi.order_id
+      JOIN order_payments payment ON payment.order_id = o.id
       WHERE o.created_at >= ? AND o.created_at < ? AND o.status <> 'cancelled'
+        AND (o.payment_method = 'cod' OR o.payment_method REGEXP '^offline-[a-f0-9]{12}$')
+        AND payment.received_at IS NOT NULL
       GROUP BY oi.product_id
     ) s ON s.product_id = p.id
     ORDER BY revenue DESC, p.id`, [utcTimestamp(start), utcTimestamp(end)]);
@@ -261,7 +264,7 @@ async function summarizeProducts(start, end) {
     revenueSoFar += revenue;
   }
   return {
-    sellThrough: stock + unitsSold ? unitsSold / (stock + unitsSold) : null,
+    sellThrough: unitsSold ? unitsSold / (stock + unitsSold) : null,
     inventoryDays: unitsSold ? (sellingStock / unitsSold) * ((end - start) / DAY_MS) : null,
     abc: totalRevenue ? abc : null,
     revenue: totalRevenue,
@@ -280,7 +283,7 @@ r.get("/products/summary", async (req, res) => {
     summarizeProducts(new Date(start), now),
     summarizeProducts(new Date(previousStart), new Date(previousEnd)),
   ]);
-  res.json({ ...current, period, previous });
+  res.set("Cache-Control", "no-store").json({ ...current, period, previous });
 });
 
 r.get("/products", async (req, res) => {
