@@ -73,17 +73,30 @@ r.post("/auth/admin-invitation", async (req, res) => {
   const invalid = () => bad("This invitation is invalid or expired. Ask an administrator for a new link.");
   if (typeof token !== "string" || !/^[\w-]{43}$/.test(token)) throw invalid();
   if (typeof password !== "string") throw bad("Enter a password.");
-  validatePassword(password);
   const hash = hashResetToken(token);
   const invitation = await queryOne("SELECT user_id FROM admin_user_invites WHERE token_hash=? AND expires_at>UTC_TIMESTAMP()", [hash]);
   if (!invitation) throw invalid();
-  const passwordHash = await bcrypt.hash(password, 10);
   await withTransaction(async (connection) => {
-    const [[user]] = await connection.query("SELECT id FROM users WHERE id=? AND role='admin' AND is_active=0 FOR UPDATE", [invitation.user_id]);
+    const [[user]] = await connection.query("SELECT id,role,is_active,password_hash FROM users WHERE id=? FOR UPDATE", [invitation.user_id]);
     if (!user) throw invalid();
+    const customer = user.role === "customer" && !!user.is_active;
+    if (customer) {
+      if (req.body.existingCustomer !== true || !password || !(await bcrypt.compare(password, user.password_hash))) {
+        throw bad("Enter your current customer password to accept this invitation.");
+      }
+    } else {
+      if (user.role !== "admin" || user.is_active || req.body.existingCustomer) throw invalid();
+      validatePassword(password);
+    }
     const [consumed] = await connection.query("DELETE FROM admin_user_invites WHERE user_id=? AND token_hash=? AND expires_at>UTC_TIMESTAMP()", [user.id, hash]);
     if (!consumed.affectedRows) throw invalid();
-    await connection.query("UPDATE users SET password_hash=?,is_active=1 WHERE id=?", [passwordHash, user.id]);
+    if (customer) {
+      await connection.query("UPDATE users SET role='admin' WHERE id=?", [user.id]);
+    } else {
+      await connection.query("UPDATE users SET password_hash=?,is_active=1 WHERE id=?", [await bcrypt.hash(password, 10), user.id]);
+    }
+    await connection.query(`INSERT INTO user_auth (user_id,session_version) VALUES (?,1)
+      ON DUPLICATE KEY UPDATE session_version=session_version+1,reset_hash=NULL,reset_expires_at=NULL`, [user.id]);
     await connection.query("INSERT INTO admin_user_activity (user_id,actor_id,action) VALUES (?,?,'Invitation accepted')", [user.id, user.id]);
   });
   res.json({ ok: true });
@@ -156,8 +169,8 @@ r.patch("/me", requireAuth, async (req, res) => {
   if (!emailOk(email)) throw bad("Please enter a valid email address.");
   if (dob && !/^\d{4}-\d{2}-\d{2}$/.test(dob)) throw bad("Please enter your date of birth as YYYY-MM-DD.");
   await withTransaction(async (connection) => {
-    const [[current]] = await connection.query("SELECT email FROM users WHERE id = ? FOR UPDATE", [u.id]);
-    if (!current) throw new HttpError(401, "Please sign in to continue.");
+    const [[current]] = await connection.query("SELECT email,role FROM users WHERE id = ? FOR UPDATE", [u.id]);
+    if (!current || current.role !== u.role) throw new HttpError(401, "Please sign in to continue.");
     await connection.query("UPDATE users SET name=?, email=?, phone=?, dob=? WHERE id=?", [name, email, phone, dob || null, u.id]);
     if (u.role === "customer" && req.body?.phone !== undefined && (!providedPhone || mobile)) {
       if (mobile) {
@@ -168,6 +181,9 @@ r.patch("/me", requireAuth, async (req, res) => {
       } else {
         await connection.query("UPDATE user_auth SET mobile = NULL WHERE user_id = ?", [u.id]);
       }
+    }
+    if (email !== current.email && current.role === "customer") {
+      await connection.query("DELETE FROM admin_user_invites WHERE user_id=?", [u.id]);
     }
     if (email !== current.email) await connection.query("UPDATE user_auth SET reset_hash = NULL, reset_expires_at = NULL WHERE user_id = ?", [u.id]);
   }).catch(accountSaveError);

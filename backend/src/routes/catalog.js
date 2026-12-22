@@ -1,4 +1,4 @@
-import { storeSettings } from "../utils/store-settings.js";
+import { publicStoreAddress, storeSettings } from "../utils/store-settings.js";
 import { checkoutMethods } from "../utils/payment-settings.js";
 import { loadShipping } from "../utils/shipping-store.js";
 /* public storefront catalogue - one call gives the website everything it shows */
@@ -51,7 +51,7 @@ r.get("/catalog", async (_req, res) => {
     reviews,
     settings: {
       ...settings,
-      general: { name: settings.general.name, supportEmail: settings.general.supportEmail },
+      general: { storeAddress: publicStoreAddress(settings.general), name: settings.general.name, supportEmail: settings.general.supportEmail },
       payments: { methods: checkoutMethods(settings.payments) },
       shipping: { ...settings.shipping, profilesEnabled: shippingProfile.config.enabled },
       storefrontLocations: shippingProfile.config.locations.filter((row) => row.active && row.storefront).map((row) => ({

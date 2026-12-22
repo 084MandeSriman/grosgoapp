@@ -27,6 +27,7 @@ export const config = {
   clientUrls: String(env.CLIENT_URL || "http://localhost:5173").split(",").map((s) => s.trim().replace(/\/$/, "")).filter(Boolean),
   jwtSecret,
   jwtExpiresIn: env.JWT_EXPIRES_IN || "7d",
+  adminInviteUrl: env.ADMIN_INVITE_URL || "",
   passwordReset: {
     apiKey: env.RESEND_API_KEY || "",
     from: env.RESET_EMAIL_FROM || "",

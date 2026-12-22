@@ -41,14 +41,14 @@ function exportRows(users) {
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-function InvitationLinks({ invites }) {
+function InvitationResults({ invites }) {
   if (!invites.length) return null;
-  return <section className="ad-users-box">
-    <h3>Invitation links</h3>
-    <p>Share each link privately with its intended recipient. It can be used once and expires in 72 hours.</p>
-    {invites.map(({ email, token }) => <label className="ad-field" key={email}><span className="ad-label">{email}</span>
-      <input readOnly value={`${window.location.origin}/admin/accept-invite#token=${token}`} onFocus={(event) => event.currentTarget.select()} />
-    </label>)}
+  return <section className="ad-users-box" role="status">
+    <h3>Invitation emails</h3>
+    {invites.map(({ email, sent, reason }) => <p key={email}><strong>{email}</strong> &mdash; {sent ? "Sent" : reason || "Sending failed"}</p>)}
+    <p>Each link expires in 72 hours and can be used once.</p>
+    {invites.some(item => item.localOnly) && <p role="alert">Open the link on the computer running GrosGo at localhost:5173.</p>}
+    {invites.some(item => !item.sent) && <p role="alert">Open the recipient in <Link to={base}>Users</Link> and choose Resend invitation to retry.</p>}
   </section>;
 }
 
@@ -83,17 +83,17 @@ function InviteForm({ importing }) {
   return <>
     <Link to={base}>← Users</Link>
     <h2>{importing ? "Import users" : "Add users"}</h2>
-    {invites.length ? <InvitationLinks invites={invites} /> : <form onSubmit={submit} className="ad-users-stack">
+    {invites.length ? <InvitationResults invites={invites} /> : <form onSubmit={submit} className="ad-users-stack">
       <section className="ad-users-box">
         <h3>User details</h3><p>Admin user</p>
         {importing ? <><label className="ad-field"><span className="ad-label">CSV file</span><input type="file" accept=".csv,text/csv" onChange={readFile} required /></label>
           <p>Use the email column and optional name and phone columns. {records.length > 0 && `${records.length} users ready.`}</p></>
           : <label className="ad-field"><span className="ad-label">Emails</span><textarea rows={3} required value={emails} onChange={(event) => setEmails(event.target.value)} placeholder="One email per line" /></label>}
       </section>
-      <section className="ad-users-box"><h3>Secure sign-in</h3><p>Each recipient sets their own password through a one-time invitation link.</p></section>
+      <section className="ad-users-box"><h3>Secure sign-in</h3><p>Each recipient gets a private invitation link by email. Existing customers accept with their current password and keep their orders. New users set a password. Creating another invitation replaces the previous link.</p></section>
       <section className="ad-users-box"><h3>Roles</h3><label><input type="checkbox" checked={assigned} onChange={(event) => setAssigned(event.target.checked)} /> Assign Administrator role</label></section>
       {error && <p role="alert">{error}</p>}
-      <div><button className="ad-btn primary" disabled={busy || !assigned || (importing && !records.length)}>{busy ? "Creating…" : "Create invitations"}</button></div>
+      <div><button className="ad-btn primary" disabled={busy || !assigned || (importing && !records.length)}>{busy ? "Sending..." : "Send invitations"}</button></div>
     </form>}
   </>;
 }
@@ -116,7 +116,7 @@ function UserList({ data }) {
       <th>User</th><th>Status</th><th>Role</th></tr></thead><tbody>
       {visible.map((user) => <tr key={user.id}><td><input type="checkbox" aria-label={`Select ${user.email}`} checked={selected.includes(user.id)} onChange={() => toggle(user.id)} /></td>
         <td><Link to={`${base}/${user.id}`}><strong>{user.name}</strong></Link><small>{user.email}</small></td>
-        <td><span className={user.active ? "ad-users-active" : ""}>{user.status}</span></td><td>Administrator</td>
+        <td><span className={user.active ? "ad-users-active" : ""}>{user.status}</span></td><td>{user.role === "customer" ? "Customer" : "Administrator"}</td>
       </tr>)}
       {!visible.length && <tr><td colSpan={4}>No matching users.</td></tr>}
     </tbody></table></div>
@@ -137,9 +137,10 @@ function UserDetail({ data, reload, showAll, setShowAll, locations }) {
     setFeedback("");
     try {
       const response = await adminApi(endpoint + "/" + user.id, { method: "PATCH", body: { ...profile, email: user.email, action } });
-      if (response.token) setInvites([response]);
+      if (response.cancelled) { navigate(base); return; }
+      if (action === "invite") setInvites([response]);
       else setInvites([]);
-      setFeedback("Saved.");
+      setFeedback(action === "invite" ? "" : "Saved.");
       if (action === "revoke" && self) { window.location.assign("/admin"); return; }
       reload();
     } catch (failure) { setFeedback(failure.message); }
@@ -148,6 +149,15 @@ function UserDetail({ data, reload, showAll, setShowAll, locations }) {
   return <div className="ad-users-stack">
     <Link to={base}>← Users</Link>
     <div><h2>{user.email}</h2><span className={user.active ? "ad-users-active" : ""}>{user.status}</span></div>
+    {user.role === "customer" ? <section className="ad-users-box">
+      <h3>Administrator invitation</h3>
+      <p>This customer has no admin access until they accept the invitation.</p>
+      <div className="ad-settings-actions">
+        <button className="ad-btn" disabled={busy} onClick={() => update("invite")}>Resend invitation</button>
+        <button className="ad-btn" disabled={busy} onClick={() => update("cancel")}>Cancel invitation</button>
+      </div>
+      {feedback && <p role="status">{feedback}</p>}
+    </section> : <>
     <form className="ad-users-box" onSubmit={(event) => { event.preventDefault(); update("profile"); }}>
       <h3>User details</h3>
       <label className="ad-field"><span className="ad-label">Name</span><input value={profile.name} onChange={(event) => setProfile({ ...profile, name: event.target.value })} maxLength={120} required /></label>
@@ -161,11 +171,12 @@ function UserDetail({ data, reload, showAll, setShowAll, locations }) {
       <div className="ad-settings-actions">
         {user.active ? <><button className="ad-btn" disabled={busy} onClick={() => update("revoke")}>Revoke sessions</button>
           {!self && <button className="ad-btn" disabled={busy} onClick={() => update("deactivate")}>Deactivate access</button>}</>
-          : <button className="ad-btn" disabled={busy} onClick={() => update("invite")}>Generate new invitation</button>}
+          : <button className="ad-btn" disabled={busy} onClick={() => update("invite")}>Resend invitation</button>}
       </div>
       {feedback && <p role="status">{feedback}</p>}
     </section>
-    <InvitationLinks invites={invites} />
+    </>}
+    <InvitationResults invites={invites} />
     <section className="ad-users-box"><div className="ad-users-head"><h3>Recent activity</h3>
       <button className="ad-btn" onClick={() => setShowAll(!showAll)}>{showAll ? "Show recent" : "Show more activity"}</button></div>
       <div className="ad-users-table"><table><thead><tr><th>Date (UTC)</th><th>Change</th><th>By</th></tr></thead><tbody>

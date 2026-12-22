@@ -75,7 +75,7 @@ export default function Footer() {
   const { general, storefrontLocations } = storefrontSettings;
   const location = storefrontLocations?.[0];
   const email = contact.email || general.supportEmail;
-  const address = contact.address || location?.address;
+  const address = general.storeAddress || contact.address || location?.address;
   return <footer className="footer store-footer">
     <style>{footerStyles}</style>
     <div className="wrap footer-content">

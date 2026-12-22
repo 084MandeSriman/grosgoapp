@@ -8,6 +8,7 @@ import multer from "multer";
 import { config, ROOT } from "./config.js";
 import { pool } from "./db.js";
 import { serveUpload } from "./middleware/upload.js";
+import deliveryPlaces from "./routes/delivery-places.js";
 import authRoutes from "./routes/auth.js";
 import accountRoutes from "./routes/account.js";
 import catalogRoutes from "./routes/catalog.js";
@@ -44,6 +45,7 @@ api.get("/health", async (_req, res) => {
   catch { res.status(503).json({ ok: false, db: "down" }); }
 });
 api.use("/auth", rateLimit({ windowMs: 15 * 60 * 1000, limit: 60, standardHeaders: true, legacyHeaders: false, message: { error: "Too many attempts. Please wait a few minutes and try again." } }));
+api.use("/delivery-places", deliveryPlaces);
 api.use(authRoutes);
 api.use(accountRoutes);
 api.use(catalogRoutes);

@@ -172,9 +172,17 @@
 .delivery-address-results small { display: block; font-size: 11px; color: #4d6248; }
 .delivery-address-results > small { padding: 5px 8px; }
 
-.delivery-address-field.span-2 .delivery-address-results { position: static; margin-top: -2px; max-height: 250px; padding: 4px; box-shadow: none; }
-.delivery-address-field.span-2 .delivery-address-results button { border: 1px solid #dddccf; background: #f4f3ec; margin-bottom: 3px; padding: 10px; }
-.delivery-address-field.span-2 .delivery-address-results button:hover,
-.delivery-address-field.span-2 .delivery-address-results button:focus-visible { background: #e9f0e2; border-color: #9eb694; }
-
-.delivery-address-field.span-2 .delivery-address-results button { min-height: 40px; padding: 8px 12px; font-size: 14px; line-height: 1.35; }
+.delivery-address-field .delivery-address-results [role=option] { display: block; color: #707070; }
+.delivery-address-results [role=option] strong { color: #191919; font-weight: 600; }
+.delivery-address-field.span-2 { position: relative; }
+.delivery-address-field.span-2 > label { position: absolute; top: 8px; left: 15px; z-index: 1; color: #686868; font-size: 13px; font-weight: 400; }
+.form-grid .delivery-address-field.span-2 > input { height: 62px; padding: 23px 44px 6px 14px; border: 1px solid #ddd; background: white; border-radius: 15px; font-size: 16px; }
+.form-grid .delivery-address-field.span-2 > input:focus { border-color: #176ac6; box-shadow: 0 0 0 3px #176ac644; outline: 1px solid #176ac6; }
+.delivery-search-icon { position: absolute; right: 16px; top: 21px; color: #707070; pointer-events: none; }
+.delivery-address-field.span-2 .delivery-address-results { background: white; border: 1px solid #e6e6e6; padding: 5px; border-radius: 16px; max-height: min(355px, 48vh); box-shadow: 0 4px 18px #0002; }
+.delivery-suggestion-head { display: flex; justify-content: space-between; align-items: center; padding-left: 8px; font-size: 14px; color: #666; }
+.delivery-suggestion-head button { width: auto; }
+.delivery-suggestion-head button svg { color: #666; }
+.delivery-address-field.span-2 .delivery-address-results [role=option] { padding: 11px 8px; min-height: 47px; font-size: 16px; line-height: 1.4; }
+.delivery-address-results [role=option]:is(:hover,[aria-selected=true]) { background: #f1f4f8; }
+.delivery-address-field.span-2 .delivery-address-results small { padding: 10px 8px; color: #666; font-size: 14px; }

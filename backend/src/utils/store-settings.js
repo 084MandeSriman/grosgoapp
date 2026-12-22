@@ -4,6 +4,7 @@ import { paymentDefaults, readPaymentSettings } from "./payment-settings.js";
 
 const addressFields = { Address1: 150, Address2: 150, City: 80, Region: 80, Postcode: 20, Country: 80 };
 const generalFields = {
+  businessNickname: 120, businessPhone: 40, businessPhoneCountry: 2,
   businessName: 120, businessType: 80, phone: 40, storeAddressName: 120,
   ...Object.fromEntries(["business", "store"].flatMap((prefix) =>
     Object.entries(addressFields).map(([field, length]) => [prefix + field, length]))),
@@ -30,6 +31,28 @@ export async function storeSettings(sections = settingSections, dbQuery = pool.q
   return Object.fromEntries(sections.map((section) => [section, { ...defaults[section], ...values.get(section) }]));
 }
 
+export function mergeStoreAddress(current, input) {
+  const next = { ...current };
+  for (const key of ["storeAddress1", "storeAddress2", "storeCity", "storePostcode"]) {
+    const raw = input?.[key] ?? (key === "storeAddress2" ? "" : null);
+    if (typeof raw !== "string" || raw.trim().length > generalFields[key] || (key !== "storeAddress2" && !raw.trim())) {
+      throw bad("Check the store address, city and postcode.");
+    }
+    next[key] = raw.trim();
+  }
+  next.storeRegion = "";
+  next.storeCountry = current.businessCountry || current.storeCountry || "United Kingdom";
+  next.storeAddressName = current.businessName || current.storeAddressName || current.name;
+  next.storeAddressPublished = true;
+  return next;
+}
+
+export function publicStoreAddress(settings) {
+  if (!settings.storeAddressPublished) return "";
+  return [settings.storeAddress1, settings.storeAddress2, settings.storeCity, settings.storePostcode, settings.storeCountry]
+    .filter(Boolean).join(", ");
+}
+
 export function readSetting(section, input) {
   if (!input || typeof input !== "object" || Array.isArray(input)) throw bad("Enter valid settings.");
   switch (section) {
@@ -48,6 +71,17 @@ export function readSetting(section, input) {
         if (typeof value !== "string" || value.trim().length > length) throw bad("Check the length of your business and contact details.");
         return [key, value.trim()];
       }));
+      const required = {
+        businessCountry: "business country", businessType: "business type", businessName: "registered legal business name",
+        businessNickname: "nickname", businessAddress1: "business address", businessCity: "city",
+        businessPostcode: "postcode", businessPhoneCountry: "phone country", businessPhone: "business phone number",
+      };
+      for (const [key, label] of Object.entries(required)) {
+        if (!details[key]) throw bad(`Please provide a ${label}.`);
+      }
+      if (!/^[A-Z]{2}$/.test(details.businessPhoneCountry) || !/^\+[1-9]\d{6,14}$/.test(details.businessPhone)) {
+        throw bad("Enter a valid international business phone number.");
+      }
       if (details.phone && (!/^\+?[0-9(). -]+$/.test(details.phone) || details.phone.replace(/\D/g, "").length < 7)) {
         throw bad("Enter a valid store phone number.");
       }

@@ -3,15 +3,17 @@ import { query, queryOne, withTransaction } from "../db.js";
 import { bad, emailOk, HttpError, notFound, str } from "../utils/http.js";
 import { hashResetToken, newResetToken } from "../utils/password-reset.js";
 
+import { invitationMailer } from "../utils/admin-invitation.js";
+
 const r = Router();
-const users = `SELECT u.id,u.name,u.email,u.phone,u.is_active AS active,u.role,
-  CASE WHEN u.is_active=1 THEN 'Active' WHEN i.expires_at>UTC_TIMESTAMP() THEN 'Invited'
+const users = `SELECT u.id,u.name,u.email,u.phone,(u.role='admin' AND u.is_active=1) AS active,u.role,
+  CASE WHEN u.role='admin' AND u.is_active=1 THEN 'Active' WHEN i.expires_at>UTC_TIMESTAMP() THEN 'Invited'
     WHEN i.user_id IS NOT NULL THEN 'Invite expired' ELSE 'Inactive' END AS status
   FROM users u LEFT JOIN admin_user_invites i ON i.user_id=u.id`;
 
 function details(input) {
-  const email = str(input?.email, 190).toLowerCase();
-  if (!emailOk(email)) throw bad("Enter a valid email address.");
+  const email = String(input?.email ?? "").trim().toLowerCase();
+  if (!emailOk(email) || /[,;<>]/.test(email)) throw bad("Enter a valid email address.");
   return { email, name: str(input.name, 120) || email.split("@")[0], phone: str(input.phone, 40) };
 }
 
@@ -38,7 +40,7 @@ r.param("id", (_req, _res, next, id) => {
 });
 
 r.get("/", async (req, res) => {
-  res.json({ users: await query(`${users} WHERE u.role='admin' ORDER BY u.name,u.id`), viewerId: req.user.id });
+  res.json({ users: await query(`${users} WHERE u.role='admin' OR i.user_id IS NOT NULL ORDER BY u.name,u.id`), viewerId: req.user.id });
 });
 
 r.post("/", async (req, res) => {
@@ -47,9 +49,19 @@ r.post("/", async (req, res) => {
   if (!Array.isArray(entries) || entries.length < 1 || entries.length > 50) throw bad("Add between 1 and 50 users.");
   const records = entries.map(details);
   if (new Set(records.map((record) => record.email)).size !== records.length) throw bad("Include each email only once.");
+  const mailer = invitationMailer.prepare();
   const invites = await withTransaction(async (connection) => {
     const created = [];
     for (const { name, email, phone } of records) {
+      const [[existing]] = await connection.query("SELECT id,role,is_active FROM users WHERE email=? FOR UPDATE", [email]);
+      if (existing) {
+        if (existing.role !== "customer") throw new HttpError(409, email + " is already in Users. Manage access there.");
+        if (!existing.is_active) throw bad("This customer account is inactive. Reactivate it before inviting it.");
+        const token = await invite(connection, existing.id);
+        await audit(connection, existing.id, req.user.id, "Customer invited as administrator");
+        created.push({ email, token, existingCustomer: true });
+        continue;
+      }
       const [row] = await connection.query(`INSERT INTO users (name,email,phone,password_hash,role,is_active)
         VALUES (?,?,?,'!pending','admin',0)`, [name, email, phone]);
       const token = await invite(connection, row.insertId);
@@ -58,11 +70,11 @@ r.post("/", async (req, res) => {
     }
     return created;
   }).catch(duplicate);
-  res.status(201).json({ invites });
+  res.status(201).json({ invites: await mailer.send(invites) });
 });
 
 r.get("/:id", async (req, res) => {
-  const user = await queryOne(`${users} WHERE u.id=? AND u.role='admin'`, [req.params.id]);
+  const user = await queryOne(`${users} WHERE u.id=? AND (u.role='admin' OR i.user_id IS NOT NULL)`, [req.params.id]);
   if (!user) throw notFound("Admin user not found.");
   const limit = req.query.all === "1" ? 200 : 5;
   const activity = await query(`SELECT a.id,a.action,a.created_at AS date,u.name AS actor
@@ -73,10 +85,25 @@ r.get("/:id", async (req, res) => {
 
 r.patch("/:id", async (req, res) => {
   const { action } = req.body ?? {};
-  if (!["profile", "invite", "deactivate", "revoke"].includes(action)) throw bad("Choose a valid user action.");
+  if (!["profile", "invite", "cancel", "deactivate", "revoke"].includes(action)) throw bad("Choose a valid user action.");
+  const mailer = action === "invite" ? invitationMailer.prepare() : null;
   const result = await withTransaction(async (connection) => {
-    const [[user]] = await connection.query("SELECT * FROM users WHERE id=? AND role='admin' FOR UPDATE", [req.params.id]);
+    const [[user]] = await connection.query("SELECT * FROM users WHERE id=? FOR UPDATE", [req.params.id]);
     if (!user) throw notFound("Admin user not found.");
+    if (user.role === "customer") {
+      const [[pending]] = await connection.query("SELECT user_id FROM admin_user_invites WHERE user_id=? FOR UPDATE", [user.id]);
+      if (!pending) throw notFound("Invitation not found.");
+      if (action === "cancel") {
+        await connection.query("DELETE FROM admin_user_invites WHERE user_id=?", [user.id]);
+        await audit(connection, user.id, req.user.id, "Administrator invitation cancelled");
+        return { cancelled: true };
+      }
+      if (action !== "invite" || !user.is_active) throw bad("This customer does not have administrator access.");
+      const token = await invite(connection, user.id);
+      await audit(connection, user.id, req.user.id, "Administrator invitation renewed");
+      return { token, email: user.email, existingCustomer: true };
+    }
+    if (user.role !== "admin" || action === "cancel") throw bad("Refresh the user list to check current access.");
     const self = String(user.id) === String(req.user.id);
     if (action === "deactivate" && self) throw bad("You cannot deactivate your own account.");
     let output = {};
@@ -105,7 +132,7 @@ r.patch("/:id", async (req, res) => {
     await audit(connection, user.id, req.user.id, event);
     return output;
   }).catch(duplicate);
-  res.json(result);
+  res.json(mailer ? (await mailer.send([result]))[0] : result);
 });
 
 export default r;

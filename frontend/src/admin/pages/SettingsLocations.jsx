@@ -1,6 +1,7 @@
-import { useEffect, useState } from "react";
 import { getAlpha2Codes } from "i18n-iso-countries";
-import { getCountries, getCountryCallingCode, parsePhoneNumberFromString } from "libphonenumber-js";
+import { useEffect, useState } from "react";
+import { countryName, countryOptions, dialOptions, dialCodes, useAddressSearch } from "./addressSearch.js";
+import { parsePhoneNumberFromString } from "libphonenumber-js";
 import { Link, useNavigate } from "react-router-dom";
 import { ChevronRight, Columns3, Info, MapPin, Store, Truck } from "lucide-react";
 import { adminApi } from "../../api.js";
@@ -9,8 +10,6 @@ import { Actions, confirmed } from "./ShippingProfile.jsx";
 
 const base = "/admin/settings/locations";
 const apiPath = "/admin/settings/shipping";
-const names = new Intl.DisplayNames("en-GB", { type: "region" });
-const countryName = (country) => names.of(country);
 const blankAddress = { address1: "", address2: "", city: "", region: "", postcode: "", phone: "" };
 const blankLocation = () => ({ id: recordId(), name: "", country: "GB", address: "", addressFields: blankAddress,
   active: true, online: false, storefront: false, local: null, pickup: null });
@@ -73,24 +72,13 @@ function LocationsList({ data, save, busy }) {
   </div>;
 }
 
-const countryOptions = Object.keys(getAlpha2Codes()).map((code) => [code, countryName(code)])
-  .sort((first, second) => first[1].localeCompare(second[1], "en-GB"));
-const dialCodes = Object.fromEntries(getCountries().map((code) => [code, getCountryCallingCode(code)]));
-const dialOptions = Object.entries(dialCodes)
-  .map(([code, prefix]) => [code, countryName(code) + " (+" + prefix + ")"])
-  .sort((first, second) => first[1].localeCompare(second[1], "en-GB"));
-const geocoder = (import.meta.env.VITE_GEOCODER_URL || "https://photon.komoot.io").replace(/\/$/, "");
-
 function LocationAddressDialog({ location, locations, busy, onClose, onSave }) {
   const [address, setAddress] = useState(() => ({ ...blankAddress, ...location.addressFields, country: location.country }));
   const [dial, setDial] = useState(() =>
     parsePhoneNumberFromString(location.addressFields?.phone ?? "")?.country ??
     (dialCodes[location.country] ? location.country : ""));
   const [searching, setSearching] = useState(false);
-  const [lookup, setLookup] = useState(null);
-  const query = address.address1.trim();
-  const searchKey = address.country + ":" + query;
-  const result = lookup?.key === searchKey ? lookup : null;
+  const { query, result, setLookup } = useAddressSearch(address, searching);
   const savedMatches = query.length >= 3 ? locations.filter((record) => record.country === address.country &&
     record.addressFields?.address1?.toLowerCase().includes(query.toLowerCase())).map(({ addressFields }) => ({
       address1: addressFields.address1, city: addressFields.city, postcode: addressFields.postcode, region: addressFields.region,
@@ -98,37 +86,6 @@ function LocationAddressDialog({ location, locations, busy, onClose, onSave }) {
   const matches = [...new Map([...(result?.matches ?? []), ...savedMatches].map((match) =>
     [[match.address1, match.city, match.postcode].join(", ").toLowerCase(), match])).values()].slice(0, 6);
 
-  useEffect(() => {
-    if (!searching || query.length < 3) return;
-    const request = new AbortController();
-    const timer = window.setTimeout(async () => {
-      const params = new URLSearchParams({ q: query, countrycode: address.country, limit: "8" });
-      params.append("layer", "house");
-      params.append("layer", "street");
-      try {
-        const response = await fetch(geocoder + "/api?" + params, {
-          signal: AbortSignal.any([request.signal, AbortSignal.timeout(6000)]),
-        });
-        if (!response.ok) throw new Error("Address search unavailable");
-        const { features } = await response.json();
-        const matches = features.map(({ properties }) => properties)
-          .filter((place) => place.countrycode?.toUpperCase() === address.country)
-          .map((place) => ({
-            address1: place.street ? [place.housenumber, place.street].filter(Boolean).join(" ") : place.name,
-            city: place.city || place.town || place.village || place.locality || "",
-            postcode: place.postcode || "",
-            region: place.state || place.county || "",
-          })).filter((place) => place.address1);
-        if (!request.signal.aborted) setLookup({ key: searchKey, matches });
-      } catch {
-        if (!request.signal.aborted) setLookup({ key: searchKey, error: true });
-      }
-    }, 350);
-    return () => {
-      window.clearTimeout(timer);
-      request.abort();
-    };
-  }, [address.country, query, searchKey, searching]);
   const [error, setError] = useState("");
   const field = (name, label, autoComplete, maxLength, required = false, type = "text") =>
     <TextField draft={address} setDraft={setAddress} {...{ name, label, autoComplete, maxLength, required, type }} />;

@@ -239,6 +239,7 @@ r.put("/:id", async (req, res) => {
     if (!old) throw notFound("Customer not found.");
     const record = readCustomer(req.body, old);
     await conn.query("UPDATE users SET name=?,email=?,phone=? WHERE id=?", [record.name, record.email, record.phone, id]);
+    if (record.email !== old.email) await conn.query("DELETE FROM admin_user_invites WHERE user_id=?", [id]);
     await saveDetails(conn, id, record, old.email);
   }).catch(duplicate);
   res.json({ customer: await customer(id) });

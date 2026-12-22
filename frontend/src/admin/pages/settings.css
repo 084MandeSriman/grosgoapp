@@ -68,3 +68,64 @@
   .ad-settings-nav nav { display: flex; overflow-x: auto; padding-bottom: 6px; }
   .ad-settings-nav a { white-space: nowrap; }
 }
+
+.ad-general-details.ad-business { background: white; }
+.ad-business .ad-general-grid { grid-template-columns: minmax(0, 1fr); gap: 18px; }
+.ad-business-row { display: flex; gap: 10px; min-width: 0; }
+.ad-business-row > * { flex: 1 1 0; min-width: 0; }
+.ad-business-row > select:first-child { max-width: 230px; }
+.ad-business-search { position: relative; }
+.ad-business-search svg { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); pointer-events: none; }
+.ad-root .ad-business .ad-field :is(input, select) { width: 100%; height: 41px; border: 1px solid #d9d9d9; border-radius: 12px; background-color: white; }
+.ad-root .ad-business .ad-business-search input { padding-left: 38px; background-color: #f8f8f8; }
+@media (max-width: 540px) {
+  .ad-business-row { flex-direction: column; }
+  .ad-business-row > * { flex: auto; }
+  .ad-business-row > select:first-child { max-width: none; }
+}
+
+.ad-root .ad-business .ad-business-search input:focus {
+  background: white; border-color: #3977e9; box-shadow: 0 0 0 3px #3977e91a;
+}
+.ad-business-popup {
+  position: absolute; inset: calc(100% + 4px) 0 auto; z-index: 20;
+  padding: 9px; background: #fff; border: 1px solid #dedede; border-radius: 17px;
+  box-shadow: 0 6px 20px #00000012; max-height: min(325px, 45vh); overflow-y: auto;
+  font-size: 16px; font-weight: 400; color: #202020;
+}
+.ad-business-popup [role=option], .ad-business-popup [role=status] {
+  padding: 10px 15px; line-height: 1.3; border-radius: 14px; overflow-wrap: anywhere;
+}
+.ad-business-popup [role=option] { cursor: pointer; margin-bottom: 4px; }
+.ad-business-popup [aria-selected=true] { background: #ebebeb; }
+.ad-root .ad-business-popup small { display: block; padding: 12px 15px 5px; color: #707070; font-size: 13px; }
+
+.ad-store-trigger {
+  display: grid; grid-template-columns: auto minmax(0,1fr) auto; align-items: center; gap: 12px;
+  width: 100%; padding: 14px; color: inherit; text-align: left; font: inherit; cursor: pointer;
+}
+.ad-store-trigger small { display: block; margin-top: 4px; overflow-wrap: anywhere; }
+.ad-store-dialog {
+  width: min(775px, 96vw); max-height: 95dvh; padding: 0; margin: auto; border: none;
+  background: white; color: #202020; border-radius: 24px; box-shadow: 0 14px 50px #0003;
+}
+.ad-store-dialog::backdrop { background: rgb(0 0 0 / 48%); }
+body:has(.ad-store-dialog[open]) { overflow: hidden; }
+.ad-store-dialog fieldset { display: grid; grid-template-columns: minmax(0,1fr); gap: 21px; padding: 17px clamp(15px,3vw,24px); border: 0; min-width: 0; margin: 0; }
+.ad-store-dialog header, .ad-store-dialog footer { display: flex; align-items: center; gap: 10px; }
+.ad-store-dialog header { justify-content: space-between; margin-bottom: 6px; }
+.ad-store-dialog h2 { font-size: 19px; font-weight: 600; margin: 0; }
+.ad-store-dialog p { font-size: 15px; color: #555; margin: 6px 0 0; line-height: 1.45; }
+.ad-store-dialog p[role=alert] { color: #a12a22; }
+.ad-store-dialog p button { border: none; padding: 0; background: transparent; text-decoration: underline; color: inherit; font: inherit; cursor: pointer; }
+.ad-store-dialog .ad-field, .ad-store-dialog .ad-label { font-size: 16px; color: #222; font-weight: 500; gap: 8px; }
+.ad-store-dialog .ad-field:has(:disabled), .ad-store-dialog .ad-field :disabled { color: #999; opacity: 1; }
+.ad-root .ad-store-dialog .ad-field :is(input,select) { background-color: white; font-size: 16px; box-shadow: 0 1px 3px #0001; }
+.ad-store-dialog footer { justify-content: flex-end; margin-top: -4px; }
+.ad-store-dialog :is(header,footer) button {
+  display: grid; place-items: center; background: white; border: 1px solid #dedede;
+  border-radius: 30px; height: 37px; padding: 0 16px; cursor: pointer; box-shadow: 0 2px 12px #0001;
+}
+.ad-store-dialog header button { padding: 0; width: 37px; }
+.ad-store-dialog footer button[type=submit] { color: white; background: #222; }
+.ad-store-dialog footer button:disabled { background: #ddd; cursor: default; }

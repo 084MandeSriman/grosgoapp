@@ -15,7 +15,7 @@ export function brevoSettings(env = process.env) {
     /^[^\s\\]+$/.test(user) && /^xsmtpsib-[^\s\\]+$/.test(pass)
     ? { host, port, secure: port === 465, requireTLS: port !== 465, auth: { user, pass } } : null;
   const rest = /^xkeysib-[^\s\\]+$/.test(apiKey);
-  return { sender, smtp, apiKey, smsSender, emailReady: emailOk(sender.email) && Boolean(smtp || rest),
+  return { sender, smtp, apiKey, apiReady: rest, smsSender, emailReady: emailOk(sender.email) && Boolean(smtp || rest),
     smsReady: rest && /^(?:[a-z0-9]{1,11}|\+?[0-9]{1,15})$/i.test(smsSender) };
 }
 
@@ -32,7 +32,7 @@ export async function sendBrevoEmail({ to, subject, text }, settings = brevoSett
   if (!settings.emailReady || !emailOk(to)) throw new Error("Brevo email or recipient is unavailable.");
   const { general } = await storeSettings(["general"]);
   const replyTo = general.supportEmail;
-  if (!settings.smtp) return brevoRequest("smtp/email", settings.apiKey, {
+  if (!settings.smtp || (settings.preferApi && settings.apiReady)) return brevoRequest("smtp/email", settings.apiKey, {
     sender: settings.sender, replyTo: { email: replyTo }, to: [{ email: to }], subject, textContent: text,
   });
   const transport = nodemailer.createTransport({
